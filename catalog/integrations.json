@@ -2149,6 +2149,19 @@
     "header": "Authorization",
     "prefix": "Token "
    }
+  },
+  {
+   "id": "healthvietnam",
+   "name": "Health Vietnam",
+   "category": "docs",
+   "url": "https://healthvietnam.com/mcp",
+   "desc": {
+    "en": "Medical guides and WHO Asia-Pacific clinical calculators.",
+    "tr": "Tıbbi rehberler ve WHO Asya-Pasifik klinik hesaplayıcıları."
+   },
+   "brand": "#0f766e",
+   "open": true,
+   "readsOnly": true
   }
  ]
 }

@@ -16,6 +16,7 @@ for (const b of document.querySelectorAll("#tabs button")) {
     history.replaceState(null, "", `#${b.dataset.tab}`);
   };
 }
+$("goLook").onclick = () => { document.querySelector('#tabs button[data-tab="profile"]').click(); $("editor").scrollIntoView({ block: "center", behavior: "smooth" }); };
 if (location.hash) document.querySelector(`#tabs button[data-tab="${location.hash.slice(1)}"]`)?.click();
 $("fireHint").innerHTML = t("ui.profile.fireHint", { archive: "_archive" });
 resetSkillForm();

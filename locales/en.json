@@ -429,6 +429,20 @@
     "sick": "sick"
   },
   "ui": {
+    "view3d": {
+      "to3d": "Show the office in 3D",
+      "to2d": "Back to the pixel office",
+      "loading": "Preparing the 3D office…",
+      "failed": "The 3D view could not start in this browser ({message}). The pixel office stays on.",
+      "hint": "Drag to turn the office, scroll to zoom, right-drag to move. Double-click for a close-up.",
+      "camera": "Camera",
+      "left": "Turn left",
+      "right": "Turn right",
+      "in": "Zoom in",
+      "out": "Zoom out",
+      "reset": "Whole office",
+      "turn": "Drag to turn"
+    },
     "integrations": {
       "profileTitle": "Integrations",
       "profileHint": "Only what you connected in the integration market. Each switch gives this employee one; other employees can have different ones. Tools that only read run without asking; anything that could change something asks first.",
@@ -4340,6 +4354,7 @@
       "suit": "Suit",
       "tieColor": "Tie color",
       "chinBeard": "Circle beard",
+      "faceShape": "Face",
       "beardColor": "Beard color"
     },
     "hire": {
@@ -4808,6 +4823,7 @@
       "unavailable": "Could not read the settings: {message}",
       "tabs": {
         "general": "General",
+        "people": "Employees",
         "offices": "Offices",
         "office": "This office",
         "sessions": "Sessions",
@@ -4919,7 +4935,19 @@
         "customSave": "Save models",
         "version": "version {v}"
       },
-      "shutdownHint": "Stops the server. Running work is interrupted; chats, memories and skills stay on disk."
+      "shutdownHint": "Stops the server. Running work is interrupted; chats, memories and skills stay on disk.",
+      "people": {
+        "intro": "Pick an employee and change how they look: face, hair, clothes. Nothing else about them changes, and work in progress is not interrupted.",
+        "save": "Save look",
+        "undo": "Undo changes",
+        "saved": "{name} has a new look",
+        "unsaved": "Not saved yet",
+        "kept": "Unsaved look changes are kept until you reload the page.",
+        "empty": "Nobody works here yet. Hire someone first.",
+        "profile": "Open profile",
+        "edit": "Change their look",
+        "editHint": "Face, hair and clothes."
+      }
     },
     "shutdown": {
       "btn": "Close the office",

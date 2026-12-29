@@ -114,7 +114,7 @@ For developers working on the same repository at the same time, tick **Own worki
 
 ### Hiring
 
-**+ Hire** opens a character creator: gender, body type, skin, eye color, 14 hair styles (from bald and balding to mohawk, afro and braid), beards (stubble, mustache, goatee, circle, full, long) with their own color, glasses, headset, hats (cap, beanie, cowboy, fedora, bucket, beret, bandana, hood), tops (t-shirt, tank top, crop top, polo, shirt, sweater, hoodie, blazer, suit with tie, dress), bottoms (pants, cargo, joggers, shorts, long shorts, skirt, long skirt), shoes (classic, sneakers, high-tops, boots, loafers, sandals, heels) with their own color. Pick one of the ready-made positions or write your own job description, choose model / effort / permission mode, hire. The new colleague walks in through the door with confetti and gets a desk of their own (up to 16 desks per office; a new one is added to the layout where it fits).
+**+ Hire** opens a character creator: gender, body type, skin, eye color, 14 hair styles (from bald and balding to mohawk, afro and braid), beards (stubble, mustache, goatee, circle, full, long) with their own color, glasses, headset, hats (cap, beanie, cowboy, fedora, bucket, beret, bandana, hood), tops (t-shirt, tank top, crop top, polo, shirt, sweater, hoodie, blazer, suit with tie, dress), bottoms (pants, cargo, joggers, shorts, long shorts, skirt, long skirt), shoes (classic, sneakers, high-tops, boots, loafers, sandals, heels) with their own color. Pick one of the ready-made positions or write your own job description, choose model / effort / permission mode, hire. The new colleague walks in through the door with confetti and gets a desk of their own (up to 16 desks per office; a new one is added to the layout where it fits). Later, change anybody's look under **⚙ Settings → Employees** or on their profile page.
 
 ![Hire page](docs/hire.jpg)
 
@@ -137,6 +137,10 @@ The talking is real, too. Every employee has two office tools, `list_colleagues`
 ![Layout editor with the depot](docs/layout-editor.jpg)
 
 <a id="the-market-and-coins"></a>
+### The 3D office
+
+Press **3D** in the top bar (or open `/?view=3d`) to see the same office in three dimensions; **2D** brings the pixels back. Drag to turn it, right-drag (or Shift-drag) to move, scroll or pinch to zoom, double-click for a close-up, ⌂ for the whole office. It is the same office with everything in it: chat, meetings, events, the layout editor, the market and the character creator. It needs a browser with WebGL 2.
+
 ### The Market and coins
 
 Finished work pays: **20 coins** for a task, 12 for a research-only task, and a bonus for 3, 5 and 10 tasks done in one day. **🧰 Tools → 🛒 Market** is a full-screen furniture shop with 154 pieces from every theme (kitchen, office, lounge, decor, wall), a "today's star", daily deals and legendary pieces. **Try it in the office** places a piece first and only then asks for coins; bought pieces wait in the depot, and anything can be sold back for 80% of its price.
@@ -296,7 +300,7 @@ npm run typecheck
 
 ## Credits
 
-Made by [Basri Ayaz](https://github.com/basriayaz). Built on the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk). MIT licensed — see [LICENSE](LICENSE).
+Made by [Basri Ayaz](https://github.com/basriayaz). Built on the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk). 3D view: [three.js](https://threejs.org) (MIT); the employees' bodies, faces, hair and clothes are made from the [MakeHuman community](https://static.makehumancommunity.org)'s assets (CC0). MIT licensed — see [LICENSE](LICENSE).
 
 ---
 

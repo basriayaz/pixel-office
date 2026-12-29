@@ -499,9 +499,12 @@ const layoutEditor = (() => {
   }
 
   // ---------- pointer ----------
-  const at = (ev) => { const p = office.toLogical(ev); return { x: p.x, y: p.y, tx: Math.floor(p.x / TILE_PX), ty: Math.floor(p.y / TILE_PX) }; };
+  // (the 3D view needs to know whether the pointer slides along the wall or over the floor)
+  const wallNow = () => (placing ? !!L.TYPES[placing.proto.type].wall : drag ? isWall(drag.orig) : false);
+  const at = (ev, wall = wallNow()) => { const p = office.toLogical(ev, wall); return { ev, x: p.x, y: p.y, tx: Math.floor(p.x / TILE_PX), ty: Math.floor(p.y / TILE_PX) }; };
   // the piece under the pointer: the front-most one, counting the part that rises above its tiles (a fridge, a shelf, a monitor)
   function hitItem(p) {
+    if (office.pick3d) { const id = office.pick3d(p.ev); return items.find((it) => it.id === id) || null; }
     const depth = (it) => it.ty + (L.TYPES[it.type].sort || 0);
     for (const it of items.slice().sort((a, c) => depth(c) - depth(a) || items.indexOf(c) - items.indexOf(a))) {
       const up = L.TYPES[it.type].up || 0;
@@ -529,7 +532,9 @@ const layoutEditor = (() => {
       return;
     }
     if (ev.button !== 0) return;
-    const p = at(ev), it = hitItem(p);
+    let p = at(ev);
+    const it = hitItem(p);
+    if (it && isWall(it)) p = at(ev, true);
     selected = it ? it.id : null;
     drag = it ? { id: it.id, orig: { ...it }, grab: [p.tx - it.tx, p.ty - it.ty], moved: false, sx: ev.clientX, sy: ev.clientY, last: "" } : null;
     if (drag) { try { canvas.setPointerCapture(ev.pointerId); } catch {} }
@@ -643,8 +648,13 @@ const layoutEditor = (() => {
     tileFill(b, tiles, ok ? "rgba(74,222,128,.32)" : "rgba(248,113,113,.42)");
     frame(b, tiles, ok ? "#4ade80" : "#f87171");
   }
+  function themeOk() { // (the wall decor belongs to the theme)
+    if (office.theme === editTheme) return true;
+    queueMicrotask(() => { if (active && office.theme !== editTheme) { toast(tr("ui.layout.themeChanged")); cancel(); } });
+    return false;
+  }
   function draw(b, t) {
-    if (office.theme !== editTheme) { queueMicrotask(() => { if (active && office.theme !== editTheme) { toast(tr("ui.layout.themeChanged")); cancel(); } }); return; } // (the wall decor belongs to the theme)
+    if (!themeOk()) return;
     b.save();
     if (comparing) { // the saved office is on screen: label it and skip the editing overlays
       const text = tr("ui.layout.savedLabel");
@@ -778,6 +788,9 @@ const layoutEditor = (() => {
   return {
     get active() { return active; },
     get items() { return items; },
+    // what the 3D view (web/office3d/view.js) shows while editing
+    themeOk: () => !active || themeOk(),
+    get overlay() { return active ? { ghost, selected, hover, placing: !!placing, dragging: !!(drag && drag.moved), comparing, fx } : null; },
     // what the shop (web/shop.js) needs: the draft's wallet and pieces, names, thumbnails, and the actions
     api: {
       M, hasSkin, pieceName, effKey, placedCount, sfx, soundOn, paintMute,

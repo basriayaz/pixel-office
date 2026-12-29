@@ -429,6 +429,20 @@
     "sick": "hasta"
   },
   "ui": {
+    "view3d": {
+      "to3d": "Ofisi 3 boyutlu göster",
+      "to2d": "Piksel ofise dön",
+      "loading": "3 boyutlu ofis hazırlanıyor…",
+      "failed": "3 boyutlu görünüm bu tarayıcıda açılamadı ({message}). Piksel ofis açık kalıyor.",
+      "hint": "Ofisi döndürmek için sürükle, yakınlaşmak için kaydır, taşımak için sağ tuşla sürükle. Çift tıklayınca yakından bakarsın.",
+      "camera": "Kamera",
+      "left": "Sola döndür",
+      "right": "Sağa döndür",
+      "in": "Yakınlaş",
+      "out": "Uzaklaş",
+      "reset": "Tüm ofis",
+      "turn": "Döndürmek için sürükle"
+    },
     "integrations": {
       "profileTitle": "Entegrasyonlar",
       "profileHint": "Yalnızca entegrasyon marketinde bağladıkların. Her anahtar bu çalışana bir entegrasyon verir; diğer çalışanlarda farklıları olabilir. Sadece okuyan araçlar sormadan çalışır; bir şeyi değiştirebilecek her araç önce sorar.",
@@ -4285,6 +4299,7 @@
       "suit": "Takım elbise",
       "tieColor": "Kravat rengi",
       "chinBeard": "Top sakal",
+      "faceShape": "Yüz",
       "beardColor": "Sakal rengi"
     },
     "hire": {
@@ -4753,6 +4768,7 @@
       "unavailable": "Ayarlar okunamadı: {message}",
       "tabs": {
         "general": "Genel",
+        "people": "Çalışanlar",
         "offices": "Ofisler",
         "office": "Bu ofis",
         "sessions": "Çalışma",
@@ -4864,7 +4880,19 @@
         "customSave": "Modelleri kaydet",
         "version": "sürüm {v}"
       },
-      "shutdownHint": "Sunucuyu durdurur. Devam eden işler kesilir; sohbetler, hafızalar ve yetenekler diskte kalır."
+      "shutdownHint": "Sunucuyu durdurur. Devam eden işler kesilir; sohbetler, hafızalar ve yetenekler diskte kalır.",
+      "people": {
+        "intro": "Bir çalışan seç; yüzünü, saçını, kıyafetini değiştir. Başka hiçbir şeyi değişmez, elindeki iş de bölünmez.",
+        "save": "Görünümü kaydet",
+        "undo": "Değişiklikleri geri al",
+        "saved": "{name} yeni görünümüne kavuştu",
+        "unsaved": "Henüz kaydedilmedi",
+        "kept": "Kaydedilmemiş görünüm değişiklikleri sayfa yenilenene kadar burada bekler.",
+        "empty": "Bu ofiste henüz kimse çalışmıyor. Önce birini işe al.",
+        "profile": "Profilini aç",
+        "edit": "Görünümünü düzenle",
+        "editHint": "Yüz, saç ve kıyafet."
+      }
     },
     "shutdown": {
       "btn": "Ofisi kapat",

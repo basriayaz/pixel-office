@@ -114,7 +114,7 @@ Aynı depoda aynı anda çalışan geliştiriciler için profillerinde **Ayrı �
 
 ### İşe alma
 
-**+ İşe al** karakter oluşturucuyu açar: cinsiyet, vücut tipi, ten, göz rengi, 14 saç stili (kel ve dökülmüşten mohawk, afro ve örgüye), kendi rengiyle sakal (kirli, bıyık, keçi, top, tam, uzun), gözlük, kulaklık, şapka (kep, bere, kovboy, fötr, balıkçı, Fransız beresi, bandana, kukuleta), üst (tişört, atlet, crop, polo, gömlek, kazak, hoodie, blazer, kravatlı takım elbise, elbise), alt (pantolon, kargo, eşofman, şort, uzun şort, etek, uzun etek), kendi rengiyle ayakkabı (klasik, spor, bilekli spor, bot, makosen, sandalet, topuklu). Hazır pozisyonlardan birini seç ya da görev tanımını kendin yaz, model / effort / izin modunu belirle, işe al. Yeni çalışan kapıdan konfetiyle girer ve kendine ait bir masaya oturur (ofis başına en çok 16 masa; yenisi düzende yer bulunan bir yere eklenir).
+**+ İşe al** karakter oluşturucuyu açar: cinsiyet, vücut tipi, ten, göz rengi, 14 saç stili (kel ve dökülmüşten mohawk, afro ve örgüye), kendi rengiyle sakal (kirli, bıyık, keçi, top, tam, uzun), gözlük, kulaklık, şapka (kep, bere, kovboy, fötr, balıkçı, Fransız beresi, bandana, kukuleta), üst (tişört, atlet, crop, polo, gömlek, kazak, hoodie, blazer, kravatlı takım elbise, elbise), alt (pantolon, kargo, eşofman, şort, uzun şort, etek, uzun etek), kendi rengiyle ayakkabı (klasik, spor, bilekli spor, bot, makosen, sandalet, topuklu). Hazır pozisyonlardan birini seç ya da görev tanımını kendin yaz, model / effort / izin modunu belirle, işe al. Yeni çalışan kapıdan konfetiyle girer ve kendine ait bir masaya oturur (ofis başına en çok 16 masa; yenisi düzende yer bulunan bir yere eklenir). Sonradan herkesin görünümünü **⚙ Ayarlar → Çalışanlar** bölümünden ya da profil sayfasından değiştirebilirsin.
 
 ![İşe alma sayfası](docs/hire.jpg)
 
@@ -137,6 +137,10 @@ Konuşma gerçek de. Her çalışanın iki ofis aracı var, `list_colleagues` ve
 ![Depoyla birlikte ofis düzenleyici](docs/layout-editor.jpg)
 
 <a id="the-market-and-coins"></a>
+### 3 boyutlu ofis
+
+Üst çubuktaki **3D** düğmesi (ya da `/?view=3d`) aynı ofisi üç boyutlu gösterir; **2D** piksellere döndürür. Döndürmek için sürükle, taşımak için sağ tuşla (ya da Shift ile) sürükle, yakınlaşmak için kaydır, yakından bakmak için çift tıkla, tüm ofis için ⌂. Sohbet, toplantı, olaylar, düzenleme, eşya mağazası ve karakter tasarımı dahil her şey aynen çalışır. WebGL 2 destekleyen bir tarayıcı ister.
+
 ### Eşya mağazası ve coinler
 
 Biten iş kazandırır: görev başına **20 coin**, yalnızca araştırma görevi için 12, bir günde 3, 5 ve 10 görev bitince de bonus. **🧰 Araçlar → 🛒 Eşya mağazası** bütün temalardan 154 parça (mutfak, ofis, dinlenme, süs, duvar) içeren tam ekran bir mağaza; "günün yıldızı", günlük indirimler ve efsanevi parçalarla. **Ofiste dene** eşyayı önce yerleştirir, coin'i ancak sonra ister; alınan eşyalar depoda bekler, her şey fiyatının %80'ine geri satılabilir.
@@ -297,7 +301,7 @@ npm run typecheck
 
 ## Emeği geçen
 
-[Basri Ayaz](https://github.com/basriayaz) yaptı. [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk) üzerine kurulu. MIT lisanslı — bkz. [LICENSE](LICENSE).
+[Basri Ayaz](https://github.com/basriayaz) yaptı. [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk) üzerine kurulu. 3B görünüm: [three.js](https://threejs.org) (MIT); çalışanların beden, yüz, saç ve kıyafetleri [MakeHuman topluluğunun](https://static.makehumancommunity.org) varlıklarından (CC0). MIT lisanslı — bkz. [LICENSE](LICENSE).
 
 ---
 

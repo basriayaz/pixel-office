@@ -213,12 +213,13 @@
 }
 
 /* ---------- settings (⚙): fixed size, tabs with icons, each setting a card, checkboxes as switches ---------- */
-.settings-card { width: min(760px, 96vw); height: min(660px, 88vh); display: flex; flex-direction: column; overflow: hidden; }
+.settings-card { width: min(880px, 96vw); height: min(660px, 88vh); display: flex; flex-direction: column; overflow: hidden; }
 .settings-card .modal-head { gap: 12px; flex: none; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
 .settings-card .modal-head .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-right: auto; border-bottom: none; }
 .settings-card .tabs button { display: inline-flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); padding: 6px 12px; border-radius: 999px; font: inherit; font-size: 12px; cursor: pointer; }
 .settings-card .tabs button::before { font-size: 12px; opacity: .9; }
 .settings-card .tabs button[data-tab="general"]::before { content: "⚙"; }
+.settings-card .tabs button[data-tab="people"]::before { content: "🧑"; }
 .settings-card .tabs button[data-tab="offices"]::before { content: "🏢"; }
 .settings-card .tabs button[data-tab="office"]::before { content: "🪑"; }
 .settings-card .tabs button[data-tab="sessions"]::before { content: "💬"; }
@@ -474,3 +475,15 @@ body.mk-dragging, body.mk-dragging * { cursor: grabbing !important; user-select:
 .int-cat:first-child { margin-top: 0; }
 .int-ro { font-size: 12px; color: var(--muted); }
 .chip.int-write { border-color: rgba(251, 191, 36, .5); color: var(--waiting); }
+
+/* settings: employees */
+.set-people { padding-bottom: 0; }
+.pp-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.pp-chip { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.pp-chip img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; object-position: 50% 20%; background: #c9a878; }
+.pp-chip:hover { border-color: var(--muted); }
+.pp-chip.on { border-color: var(--accent); color: var(--accent); background: rgba(255,209,102,.08); }
+.pp-chip.draft::after { content: ""; position: absolute; top: 0; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.pp-bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 0; background: var(--card); border-top: 1px solid var(--line); }
+.pp-bar .link-btn { margin-right: auto; }
+@media (max-width: 640px) { .set-people .ce { grid-template-columns: 1fr; } }

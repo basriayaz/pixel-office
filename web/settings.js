@@ -3,7 +3,7 @@
 // switches that decide cost and speed), Server (read-only facts, Codex CLI, shutting the office down).
 // /?settings=<tab> opens it on that tab. Loaded after board.js and costs.js.
 const settingsUI = (() => {
-  const TABS = ["general", "offices", "office", "sessions", "models", "server"];
+  const TABS = ["general", "people", "offices", "office", "sessions", "models", "server"];
   const modal = $("settingsModal");
   let tab = "general", data = null, loadError = "";
   const open = () => !modal.hidden;
@@ -11,8 +11,9 @@ const settingsUI = (() => {
   // the work-mode row of the board, a second copy of it here (board.js makeModeControl)
   const modeCtl = makeModeControl({ root: $("setMode"), mode: $("setOfficeMode"), budget: $("setOfficeBudget"), rounds: $("setOfficeRounds"), hint: $("setOfficeModeHint"), phase: $("setCyclePhase"), confirm: $("setModeConfirm") }, () => open() && tab === "office");
 
-  function show(which) {
+  function show(which, who) {
     if (TABS.includes(which)) tab = which;
+    if (who) person = who;
     modal.hidden = false;
     render();
     load();
@@ -20,7 +21,7 @@ const settingsUI = (() => {
   }
   // a number typed but not yet confirmed (no Enter, no click elsewhere) is saved when the tab or the modal closes
   const commit = () => { const a = document.activeElement; if (a?.dataset?.key && modal.contains(a)) a.blur(); };
-  function hide() { if (!open()) return; commit(); modal.hidden = true; modeCtl.cancel(); }
+  function hide() { if (!open()) return; commit(); modal.hidden = true; modeCtl.cancel(); if (drafts.size) toast(t("ui.settings.people.kept")); }
 
   async function load() {
     try { data = await api("GET", "/api/settings"); loadError = ""; }
@@ -32,12 +33,63 @@ const settingsUI = (() => {
     document.querySelectorAll("#settingsTabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
     modal.querySelectorAll(".set-pane").forEach((p) => (p.hidden = p.dataset.pane !== tab));
     if (tab === "general") renderGeneral();
+    else if (tab === "people") renderPeople();
     else if (tab === "offices") renderOfficeList();
     else if (tab === "office") renderOffice();
     else if (tab === "sessions") renderSessions();
     else if (tab === "models") renderModels();
     else renderServer();
   }
+
+  // ---------- Employees: how they look (the character editor of the profile page) ----------
+  // A changed look is a draft until it is saved; drafts stay while somebody else is picked or the window is closed.
+  let person = null, shownPerson = null, editor = null, base = "";
+  const drafts = new Map(); // "<office>/<employee>" -> look
+  const keyOf = (id) => `${state.office}/${id}`;
+  function renderPeople() {
+    const all = [...(cur()?.employees.values() || [])], host = $("ppList");
+    if (!all.some((e) => e.id === person)) person = all[0]?.id || null;
+    $("ppBody").hidden = !person;
+    if (!person) { shownPerson = null; host.innerHTML = `<div class="muted">${escapeHtml(t("ui.settings.people.empty"))}</div>`; return; }
+    host.innerHTML = all.map((e) => `<button type="button" role="option" class="pp-chip${e.id === person ? " on" : ""}${drafts.has(keyOf(e.id)) ? " draft" : ""}" data-id="${escapeHtml(e.id)}" aria-selected="${e.id === person}"><img src="${portraitOf(e, 3)}" alt="" /><span>${escapeHtml(e.name)}</span></button>`).join("");
+    const e = cur().employees.get(person), k = keyOf(e.id);
+    $("ppName").textContent = e.name;
+    $("ppProfile").href = profileUrl(e.id);
+    if (shownPerson !== k) {
+      shownPerson = null; // (what the editor reports while it changes over is nobody's draft)
+      if (!editor) editor = new CharEditor($("ppEditor"), e.look, onLook);
+      editor.wear(e.look); base = JSON.stringify(editor.get());
+      if (drafts.has(k)) editor.wear(drafts.get(k));
+      shownPerson = k;
+    }
+    paintDraft();
+  }
+  function onLook(look) {
+    if (!shownPerson) return;
+    if (JSON.stringify(look) === base) drafts.delete(shownPerson); else drafts.set(shownPerson, { ...look });
+    paintDraft();
+  }
+  function paintDraft() {
+    const on = drafts.has(shownPerson);
+    $("ppState").textContent = on ? t("ui.settings.people.unsaved") : "";
+    $("ppSave").disabled = $("ppUndo").disabled = !on;
+    $("ppList").querySelector(`[data-id="${CSS.escape(person)}"]`)?.classList.toggle("draft", on);
+  }
+  $("ppList").onclick = (ev) => { const b = ev.target.closest("[data-id]"); if (b) { person = b.dataset.id; renderPeople(); } };
+  $("ppUndo").onclick = () => { drafts.delete(shownPerson); shownPerson = null; renderPeople(); };
+  $("ppSave").onclick = async () => {
+    const k = shownPerson, look = drafts.get(k), e = cur()?.employees.get(person);
+    if (!look || !e) return;
+    $("ppSave").disabled = true;
+    try {
+      const r = await api("PUT", officeApi(`/employees/${encodeURIComponent(e.id)}`), { look, color: look.top });
+      e.look = r.look; e.color = r.color; // (the roster that follows says the same)
+      if (drafts.get(k) === look) drafts.delete(k); // else: changed again meanwhile
+      if (shownPerson === k) base = JSON.stringify(look);
+      toast(t("ui.settings.people.saved", { name: e.name }));
+    } catch (err) { toast(err.message); }
+    if (open() && tab === "people") renderPeople();
+  };
 
   // ---------- General ----------
   function renderGeneral() {
@@ -263,12 +315,13 @@ const settingsUI = (() => {
   // the office tab follows the office shown, its board (mode) and its costs (cap)
   let shownOffice = null;
   panelHooks.push((what, officeId) => {
+    if (open() && tab === "people" && what === "office") renderPeople(); // another office, or somebody came or went
     if (!open() || tab !== "office" || (officeId && officeId !== state.office)) return;
     if (what === "office" && shownOffice !== state.office) { shownOffice = state.office; modeCtl.cancel(); } // another office: its own question
     if (what === "office" || what === "board" || what === "costs") renderOffice();
   });
 
   const deep = params.get("settings");
-  if (deep != null && deep !== "integrations") show(deep); // (integrations moved to the market page)
+  if (deep != null && deep !== "integrations") show(deep, params.get("id")); // (integrations moved to the market page)
   return { show, hide };
 })();

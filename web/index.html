@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="drawer.css" />
   <link rel="stylesheet" href="boardui.css" />
   <link rel="stylesheet" href="select.css" />
+  <link rel="stylesheet" href="view3d.css" />
 </head>
 <body>
   <header class="topbar">
@@ -47,6 +48,7 @@
           </div>
         </div>
       </div>
+      <button class="btn small view-btn" id="btnView" type="button" aria-pressed="false"></button>
       <button class="icon-btn small" id="btnGuide" type="button" data-i18n-title="ui.guide.btn" data-i18n-aria="ui.guide.btn">?</button>
       <button class="icon-btn small" id="btnSettings" type="button" data-i18n-title="ui.settings.btn">⚙</button>
     </div>
@@ -61,6 +63,9 @@
     <div class="office-wrap" id="officeWrap">
       <canvas id="office"></canvas>
       <div class="labels" id="labels"></div>
+      <div class="cam-pad" id="camPad" role="group" data-i18n-aria="ui.view3d.camera">
+        <button type="button" data-cam="left" data-i18n-title="ui.view3d.left" data-i18n-aria="ui.view3d.left">↺</button><button type="button" data-cam="right" data-i18n-title="ui.view3d.right" data-i18n-aria="ui.view3d.right">↻</button><button type="button" data-cam="in" data-i18n-title="ui.view3d.in" data-i18n-aria="ui.view3d.in">+</button><button type="button" data-cam="out" data-i18n-title="ui.view3d.out" data-i18n-aria="ui.view3d.out">−</button><button type="button" data-cam="reset" data-i18n-title="ui.view3d.reset" data-i18n-aria="ui.view3d.reset">⌂</button>
+      </div>
     </div>
     <div class="roster" id="roster"></div>
     <div class="away-card" id="awayCard" hidden></div>
@@ -236,7 +241,7 @@
   <div class="modal" id="settingsModal" hidden>
     <div class="modal-card settings-card">
       <div class="modal-head">
-        <nav class="tabs" id="settingsTabs"><button type="button" data-tab="general" data-i18n="ui.settings.tabs.general"></button><button type="button" data-tab="offices" data-i18n="ui.settings.tabs.offices"></button><button type="button" data-tab="office" data-i18n="ui.settings.tabs.office"></button><button type="button" data-tab="sessions" data-i18n="ui.settings.tabs.sessions"></button><button type="button" data-tab="models" data-i18n="ui.settings.tabs.models"></button><button type="button" data-tab="server" data-i18n="ui.settings.tabs.server"></button></nav>
+        <nav class="tabs" id="settingsTabs"><button type="button" data-tab="general" data-i18n="ui.settings.tabs.general"></button><button type="button" data-tab="people" data-i18n="ui.settings.tabs.people"></button><button type="button" data-tab="offices" data-i18n="ui.settings.tabs.offices"></button><button type="button" data-tab="office" data-i18n="ui.settings.tabs.office"></button><button type="button" data-tab="sessions" data-i18n="ui.settings.tabs.sessions"></button><button type="button" data-tab="models" data-i18n="ui.settings.tabs.models"></button><button type="button" data-tab="server" data-i18n="ui.settings.tabs.server"></button></nav>
         <button class="icon-btn" id="settingsClose" data-i18n-title="ui.settings.close">×</button>
       </div>
       <section class="set-pane" data-pane="general">
@@ -253,6 +258,15 @@
           <label class="check"><input type="checkbox" id="setSickness" data-key="sickness" /> <span data-i18n="ui.settings.sickness"></span></label>
           <small data-i18n="ui.settings.sicknessHint"></small>
           <small class="set-lock" data-lock="sickness" hidden></small>
+        </div>
+      </section>
+      <section class="set-pane set-people" data-pane="people" hidden>
+        <p class="muted set-intro" data-i18n="ui.settings.people.intro"></p>
+        <div class="pp-list" id="ppList" role="listbox" data-i18n-title="ui.settings.tabs.people"></div>
+        <div id="ppBody">
+          <div id="ppEditor"></div>
+          <div class="pp-bar"><b id="ppName"></b><small class="muted" id="ppState"></small><a class="link-btn" id="ppProfile"><span data-i18n="ui.settings.people.profile"></span> →</a>
+            <button class="btn small ghost" type="button" id="ppUndo" data-i18n="ui.settings.people.undo"></button><button class="btn small primary" type="button" id="ppSave" data-i18n="ui.settings.people.save"></button></div>
         </div>
       </section>
       <section class="set-pane" data-pane="offices" hidden>
@@ -350,7 +364,9 @@
   <script src="layout.js"></script>
   <script src="market.js"></script>
   <script src="office.js"></script>
+  <script src="chareditor.js"></script>
   <script src="shared.js"></script>
+  <script src="view3d.js"></script>
   <script src="app.js"></script>
   <script src="layouteditor.js"></script>
   <script src="shop.js"></script>

@@ -1,0 +1,29 @@
+/* The 3D version of the office (web/view3d.js, web/office3d/). */
+canvas.office3d { display: none; }
+body.view-3d canvas.office3d { display: block; position: absolute; inset: 0; border-radius: 10px; background: radial-gradient(120% 90% at 50% 38%, #3a4157 0%, #232735 55%, #14161f 100%); }
+body.view-3d #office { position: relative; z-index: 2; box-shadow: none; image-rendering: auto; touch-action: none; cursor: grab; border-radius: 10px; }
+body.view-3d #office.hover { cursor: pointer; }
+body.view-3d .orbiting #office { cursor: grabbing !important; }
+body.view-3d .office-wrap { border-radius: 10px; box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 24px 60px rgba(0,0,0,.45); }
+body.view-3d .labels { z-index: 1; overflow: hidden; border-radius: 10px; }
+body.view-3d .label { font-family: "IBM Plex Mono", ui-monospace, monospace; font-weight: 600; font-size: 11px; color: #fff !important; text-shadow: none !important; background: rgba(18, 20, 29, .72); padding: 2px 8px 3px; border-radius: 7px; }
+body.view-3d .label small { font-weight: 400; color: #d5d9e4 !important; opacity: 1; }
+body.view-3d .label.selected { color: #ffd166 !important; box-shadow: 0 0 0 1px #ffd166; }
+body.view-3d .labels.compact .label { font-size: 9.5px; padding: 1px 5px 2px; }
+body.view-3d .room-label { font-size: 10px; letter-spacing: 3px; color: rgba(255, 255, 255, .88) !important; text-shadow: none !important; background: rgba(18, 20, 29, .42); padding: 2px 5px 2px 8px; border-radius: 6px; }
+.view-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.view-btn[aria-busy="true"] { opacity: .6; cursor: progress; }
+.cam-pad { display: none; }
+body.view-3d .cam-pad { display: flex; flex-direction: column; gap: 4px; position: absolute; right: 10px; top: 10px; z-index: 5; }
+.cam-pad button { width: 30px; height: 30px; padding: 0; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; background: rgba(18, 20, 29, .72); color: #f5f0e6; font: 600 15px/1 "IBM Plex Mono", ui-monospace, monospace; cursor: pointer; }
+.cam-pad button:hover, .cam-pad button:focus-visible { border-color: var(--accent); color: var(--accent); }
+body.closed .cam-pad { display: none !important; }
+/* pictures of people and pieces are smooth renders */
+body.pics-3d img[src^="data:"] { image-rendering: auto !important; }
+.ce-stage { position: relative; }
+body.pics-3d .ce-mini { margin-bottom: 14px; }
+.ce-live { display: none; }
+body:not(.pics-3d) .ce-row[data-key="face"] { display: none !important; }
+body.pics-3d .ce-live { display: block; position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+body.pics-3d .ce-live:active { cursor: grabbing; }
+body.pics-3d .ce-stage.has-live .ce-big { visibility: hidden; }

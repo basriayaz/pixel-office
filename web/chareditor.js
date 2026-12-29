@@ -27,6 +27,7 @@
   const BOTTOMS_S = [["pants", L_("pants", "Pants")], ["cargo", L_("cargo", "Cargo pants")], ["joggers", L_("joggers", "Joggers")], ["shorts", L_("shorts", "Shorts")], ["bermuda", L_("bermuda", "Long shorts")], ["skirt", L_("skirt", "Skirt")], ["longskirt", L_("longskirt", "Long skirt")]];
   const SHOES = [["dark", L_("dark", "Classic")], ["sneakers", L_("sneakers", "Sneakers")], ["hightops", L_("hightops", "High-tops")], ["boots", L_("boots", "Boots")], ["loafers", L_("loafers", "Loafers")], ["sandals", L_("sandals", "Sandals")], ["heels", L_("heels", "Heels")]];
   const BODIES = [["slim", L_("slim", "Slim")], ["normal", L_("normal", "Average")], ["muscular", L_("muscular", "Muscular")], ["heavy", L_("heavy", "Heavy")]];
+  const FACES = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i, String(i + 1)]);
   const GROUPS = [["face", (E.tabs && E.tabs.face) || "Face & Body"], ["hair", (E.tabs && E.tabs.hair) || "Hair"], ["clothes", (E.tabs && E.tabs.clothes) || "Clothes"]];
   const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const defaultEyes = (fem) => (fem ? "#4a9de0" : "#3b2412");
@@ -37,7 +38,7 @@
     const look = {
       fem, body: pickOne(["normal", "normal", "slim", "muscular", "heavy"]), skin: pickOne(SKINS), hair: pickOne(HAIRS.slice(0, 8)),
       hairStyle: pickOne(fem ? ["long", "long", "bun", "ponytail", "curly", "bob", "braid", "afro", "sidepart"] : ["short", "short", "buzz", "sidepart", "curly", "spiky", "bald", "balding", "mohawk", "afro"]),
-      eyes: pickOne(EYES),
+      eyes: pickOne(EYES), face: Math.floor(Math.random() * FACES.length),
       beard: !fem && Math.random() < 0.45 ? pickOne(["stubble", "full", "goatee", "chin", "mustache", "long"]) : "none",
       top: pickOne(TOPS.slice(0, 12)), bottom: pickOne(BOTTOMS.slice(0, 6)),
       topStyle: topStyle === "blazer" ? "blazer" : topStyle,
@@ -54,10 +55,15 @@
   }
 
   function CharEditor(container, initial, onChange, opts = {}) {
-    const look = Object.assign({ skin: "#f1c9a5", hair: "#3b2a20", hairStyle: "short", top: "#61afef", bottom: "#2f3548", accessory: "none", glasses: "none", hat: "none", hatColor: "#3f51b5", topStyle: "tshirt", bottomStyle: "pants", shoes: "dark", body: "normal", fem: false, beard: "none" }, initial || {});
-    if (look.accessory === "glasses") { look.accessory = "none"; look.glasses = "square"; }
-    if (look.blazer) look.topStyle = "blazer";
-    if (typeof look.beard !== "string") look.beard = look.beard ? "full" : "none"; // older configs stored a boolean
+    const look = {};
+    const wear = (l) => {
+      for (const k of Object.keys(look)) delete look[k];
+      Object.assign(look, { skin: "#f1c9a5", hair: "#3b2a20", hairStyle: "short", top: "#61afef", bottom: "#2f3548", accessory: "none", glasses: "none", hat: "none", hatColor: "#3f51b5", topStyle: "tshirt", bottomStyle: "pants", shoes: "dark", body: "normal", fem: false, beard: "none" }, l || {});
+      if (look.accessory === "glasses") { look.accessory = "none"; look.glasses = "square"; }
+      if (look.blazer) look.topStyle = "blazer";
+      if (typeof look.beard !== "string") look.beard = look.beard ? "full" : "none"; // older configs stored a boolean
+    };
+    wear(initial);
 
     const el = document.createElement("div");
     el.className = "ce" + (opts.previewEl ? " ce-noprev" : "");
@@ -75,12 +81,12 @@
     if (opts.previewEl) opts.previewEl.appendChild(preview);
     const opts_ = el.querySelector(".ce-opts");
     const tabsEl = el.querySelector(".ce-tabs");
-    let group = "face";
+    let group = "face", far = false; // far: the figure is shown whole (for the body)
 
     for (const [g, label] of GROUPS) {
       const b = document.createElement("button");
       b.type = "button"; b.className = "ce-tab"; b.dataset.group = g; b.textContent = label;
-      b.onclick = () => { group = g; render(); };
+      b.onclick = () => { group = g; far = false; render(); };
       tabsEl.appendChild(b);
     }
     const rnd = document.createElement("button");
@@ -139,6 +145,7 @@
       }
     });
     row("face", "body", L_("body", "Body"), chips("body", BODIES));
+    row("face", "face", L_("faceShape", "Face"), chips("face", FACES)); // (only the 3D office shows faces close enough: view3d.css)
     row("face", "skin", L_("skin", "Skin tone"), swatches("skin", SKINS, true));
     row("face", "eyes", L_("eyes", "Eye color"), swatches("eyes", EYES, true));
     row("face", "beard", L_("beard", "Beard"), chips("beard", BEARDS));
@@ -172,6 +179,7 @@
 
     function set(key, value) {
       if (value === undefined) delete look[key]; else look[key] = value;
+      far = key === "body";
       render();
     }
 
@@ -182,11 +190,14 @@
       if (key === "shoeColor") return window.shoeDefault ? window.shoeDefault(look.shoes) : "";
       if (key === "tie") return "#8b1e2d";
       if (key === "beardColor") return look.hair || "";
+      if (key === "face") return window.faceOf ? String(window.faceOf(look)) : "";
       return "";
     }
 
     function render() {
       const e = { look, color: look.top };
+      preview.querySelector(".ce-stage").dataset.close = group === "clothes" || far ? "" : "1"; // face and hair: from close by
+      if (window.charPreview) window.charPreview(preview, e); // (the 3D version turns a live figure here: web/view3d.js)
       preview.querySelector(".ce-big").src = portraitOf(e, 6, true, "down", "stand");
       for (const img of preview.querySelectorAll(".ce-mini img")) img.src = portraitOf(e, 3, true, img.dataset.dir || "down", img.dataset.anim || "stand");
       for (const t of tabsEl.querySelectorAll(".ce-tab[data-group]")) t.classList.toggle("on", t.dataset.group === group);
@@ -208,8 +219,9 @@
       }
       onChange && onChange({ ...look });
     }
+    document.addEventListener("office3d", () => { if (el.isConnected && el.offsetParent) render(); }); // (which face somebody has is only known once the 3D people are here)
     render();
-    return { get: () => ({ ...look }), set: (l) => { Object.assign(look, l); render(); }, random: () => rnd.click() };
+    return { get: () => ({ ...look }), set: (l) => { Object.assign(look, l); render(); }, random: () => rnd.click(), wear: (l) => { wear(l); render(); } }; // (wear: somebody else altogether)
   }
 
   window.CharEditor = CharEditor;

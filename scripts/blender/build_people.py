@@ -22,15 +22,23 @@ B = Base(SRC + "/mpfb/data")
 rng = np.random.default_rng(5)
 
 # ---------- shapes ----------
-BODIES = dict(slim=(.42, .2), normal=(.55, .45), muscular=(.98, .58), heavy=(.45, .98))
+# muscle and weight of every build
+BODIES = dict(m=dict(slim=(.45, .24), normal=(.72, .50), muscular=(1, .64), heavy=(.50, .92)), f=dict(slim=(.36, .24), normal=(.46, .44), muscular=(.80, .50), heavy=(.40, .82)))
 SHAPE = {}
-# ordinary people rather than swimmers: narrower, sloping shoulders, slimmer arms
-def trim(**k): return sum(B.target(n.replace("__", "/").replace("_", "-")) * w for n, w in k.items())
-TRIM = dict(m=trim(torso__measure_shoulder_dist_decr=.45, torso__torso_vshape_decr=.35, torso__torso_muscle_dorsi_decr=.4, arms__measure_upperarm_circ_decr=.45, arms__l_upperarm_shoulder_muscle_decr=.5, arms__r_upperarm_shoulder_muscle_decr=.5),
-            f=trim(torso__measure_shoulder_dist_decr=.75, torso__torso_vshape_decr=.3, torso__torso_muscle_dorsi_decr=.4, torso__measure_waist_circ_decr=.25, arms__measure_upperarm_circ_decr=.7, arms__l_upperarm_shoulder_muscle_decr=.6, arms__r_upperarm_shoulder_muscle_decr=.6, arms__l_lowerarm_fat_decr=.4, arms__r_lowerarm_fat_decr=.4, hands__measure_wrist_circ_decr=.3))
+# proportions of well-built office people, solved against the widths and depths of a drawn front and side view (as parts of the height, at 17 heights,
+# and of the arms); + more, - less of a target, * = both sides
+FIT = dict(
+    m={"torso/measure-shoulder-dist": 0.07, "torso/torso-scale-depth": 0.42, "torso/torso-scale-vert": 0.72, "torso/torso-muscle-dorsi": 0.43, "torso/torso-muscle-pectoral": 0.24, "torso/torso-vshape": -0.14, "hip/hip-scale-depth": 0.52, "hip/hip-scale-horiz": 0.37, "buttocks/buttocks-volume": 0.3, "stomach/stomach-tone": 0.04, "legs/measure-thigh-circ": -0.04, "legs/measure-calf-circ": -0.08, "legs/measure-knee-circ": 0.21, "legs/upperlegs-height": 0.61, "legs/lowerlegs-height": -0.26, "legs/*-upperleg-scale-depth": 0.3, "legs/*-upperleg-scale-horiz": -0.15, "legs/*-lowerleg-scale-depth": 0.43, "legs/*-lowerleg-scale-horiz": 0.18, "legs/*-upperleg-fat": -0.3, "arms/measure-upperarm-circ": 0.18, "arms/*-upperarm-muscle": 0.11, "arms/*-lowerarm-muscle": 0.63, "arms/*-lowerarm-scale-depth": 0.35, "arms/*-lowerarm-scale-horiz": 0.09, "hands/measure-wrist-circ": 0.28, "arms/measure-upperarm-length": 0.26, "arms/measure-lowerarm-length": 0.11, "hands/*-hand-scale": 0.04},
+    f={"torso/measure-shoulder-dist": -0.48, "torso/torso-scale-depth": -0.07, "torso/torso-scale-vert": 0.56, "torso/torso-muscle-pectoral": 0.85, "torso/torso-vshape": 0.14, "hip/hip-scale-depth": -0.1, "hip/hip-scale-horiz": 0.42, "buttocks/buttocks-volume": 0.12, "stomach/stomach-tone": 0.6, "legs/measure-thigh-circ": 0.12, "legs/measure-calf-circ": -0.05, "legs/upperlegs-height": 0.79, "legs/lowerlegs-height": 0.21, "legs/*-upperleg-scale-depth": 0.46, "legs/*-upperleg-scale-horiz": -0.11, "legs/*-lowerleg-scale-depth": 0.39, "legs/*-lowerleg-scale-horiz": 0.33, "legs/*-upperleg-muscle": -0.1, "legs/*-upperleg-fat": -0.31, "arms/measure-upperarm-circ": 0.13, "arms/*-lowerarm-scale-horiz": 0.12, "hands/measure-wrist-circ": 0.05, "arms/measure-upperarm-length": 0.21, "arms/measure-lowerarm-length": 0.12, "hands/*-hand-scale": 0.32, "torso/measure-bust-circ": 0.27, "torso/measure-underbust-circ": -0.11, "torso/measure-waist-circ": 0.43, "torso/torso-scale-horiz": -0.68, "torso/torso-muscle-dorsi": 0.39, "arms/*-upperarm-shoulder-muscle": -0.83, "arms/*-upperarm-muscle": 0.14, "arms/*-upperarm-fat": -0.76, "arms/*-upperarm-scale-depth": 0.09, "arms/*-upperarm-scale-horiz": 0.23})   # (90-60-90 cm at 172 cm)
+def trim(sex):
+    out = 0
+    for n, w in FIT[sex].items():
+        for q in ("lr" if "*" in n else " "): out = out + B.target(n.replace("*", q) + ("-incr" if w > 0 else "-decr")) * abs(w)
+    i, j = B.groups["joint-head-2"][0]; return out - out[i:j + 1].mean(0) * (0, 1, 0)   # (the head stays where the faces expect it)
+TRIM = {s: trim(s) for s in "mf"}
 for sex in "mf":
-    for k, (mu, wt) in BODIES.items():
-        SHAPE[sex, k] = B.macro(sex, mu if sex == "m" else mu * .85, wt, ideal=.62, height=.55 if sex == "m" else .52, cup=.5 if k != "heavy" else .62, firm=.75) + TRIM[sex] * (.35 if k == "muscular" else 1)
+    for k, (mu, wt) in BODIES[sex].items():
+        SHAPE[sex, k] = B.macro(sex, mu, wt, ideal=.75 if sex == "m" else .9, height=.55 if sex == "m" else .52, cup=.5 if sex == "m" else .72, firm=.75 if sex == "m" else .85) + TRIM[sex]
 M = {s: SHAPE[s, "normal"] for s in "mf"}
 if os.environ.get("DUMP"): [np.save(os.environ["DUMP"] + f"/v_{s}.npy", M[s]) for s in "mf"]    # (for measuring the landmarks of the bare head, see faces.py)
 
@@ -190,7 +198,7 @@ def split(p, sex, rule):
         if img is not None: u = np.array([p.vt[p.faces[i][1]].mean(0) for i in fs]) % 1; col = img[(u[:, 1] * (img.shape[0] - 1)).astype(int), (u[:, 0] * (img.shape[1] - 1)).astype(int), :3].mean(0)
         out[k] = rule(dict(y0=q[:, 1].min(), y1=q[:, 1].max(), x=q[:, 0].mean(), n=len(fs), col=col, z=q[:, 2].mean()))
     p.slot = [SI[out[k]] if out[k] else -1 for k in r]; return p.keep(lambda i: p.slot[i] >= 0)
-def rework(p, sex, cut=None, faces=None, subdiv=0, longer=0):
+def rework(p, sex, cut=None, faces=None, subdiv=0, weld=None):
     """Cuts the piece with planes ((point, normal) in the fitted pose: what lies on the normal's side goes) and / or reduces it; then hangs it on the body again."""
     v = p.at(M[sex]); me = bpy.data.meshes.new("w"); bm = bmesh.new(); uv = bm.loops.layers.uv.new("uv"); sl = bm.faces.layers.int.new("slot"); vs = [bm.verts.new(q) for q in v]
     for (f, t), k in zip(p.faces, p.slot):
@@ -198,26 +206,13 @@ def rework(p, sex, cut=None, faces=None, subdiv=0, longer=0):
         except ValueError: continue
         bf[sl] = k; bf.smooth = True
         for lp, q in zip(bf.loops, t): lp[uv].uv = p.vt[q]
-    for co, no in cut or []:
-        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no, clear_outer=True)
+    if weld:   # an open vent at the back is sewn up: (how far its edges stand from the middle, how far apart they may be)
+        q = [q for q in bm.verts if q.is_boundary and abs(q.co.x) < weld[0] and q.co.z < -.02 and q.co.y < Jm("spine-3", sex)[1]]
+        for i in q: i.co.x = 0
+        bmesh.ops.remove_doubles(bm, verts=q, dist=weld[1])
+    for co, no, *wide in cut or []:   # (wide: only what lies that near to the middle, so the sleeves stay)
+        fs = [f for f in bm.faces if not wide or all(abs(q.co.x) < wide[0] for q in f.verts)]; bmesh.ops.bisect_plane(bm, geom=list({q for f in fs for q in f.verts}) + list({q for f in fs for q in f.edges}) + fs, plane_co=co, plane_no=no, clear_outer=True)
     if cut: bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
-    if longer:   # lets the lowest seam down
-        ed = [e for e in bm.edges if e.is_boundary]; y = min(q.co.y for e in ed for q in e.verts if abs(q.co.x) < .12 and abs(e.verts[0].co.x) < .24); ed = [e for e in ed if all(q.co.y < y + .07 and abs(q.co.x) < .24 for q in e.verts)]
-        bm.verts.index_update(); hem = {lp.vert: lp[uv].uv.copy() for e in ed for q in e.verts for lp in q.link_loops}
-        if "diffuse" in p.tex:   # folds in the picture would run down as streaks: then one plain spot for all of it
-            _im = load(p.tex["diffuse"]); at_ = lambda q: float(lum(_im[int(q[1] % 1 * (_im.shape[0] - 1)), int(q[0] % 1 * (_im.shape[1] - 1))][None])[0]); hs = [at_(q) for q in hem.values()]
-            if np.std(hs) > .03 * np.mean(hs) + .01: us = [sum((lp[uv].uv for lp in f.loops), Vector((0, 0))) / len(f.loops) for f in bm.faces]; ls = np.array([at_(q) for q in us]); hem = dict.fromkeys(hem, us[int(np.argsort(ls)[int(len(ls) * .55)])])
-        end = y - longer + .012   # (a level hem, however uneven the seam was)
-        for k in range(3):
-            r = bmesh.ops.extrude_edge_only(bm, edges=ed); nv = [q for q in r["geom"] if isinstance(q, bmesh.types.BMVert)]
-            for q in nv: hem[q] = next(hem[o] for o in (e.other_vert(q) for e in q.link_edges) if o in hem and o not in nv)
-            for q in nv: h = math.hypot(q.co.x, q.co.z); q.co.y += (end - q.co.y) / (3 - k); q.co.x *= 1 + .006 / h; q.co.z *= 1 + .006 / h
-            for f in r["geom"]:
-                if isinstance(f, bmesh.types.BMFace):
-                    f[sl] = p.slot[0]; f.smooth = True
-                    for lp in f.loops: lp[uv].uv = hem[lp.vert]
-            ed = [e for e in r["geom"] if isinstance(e, bmesh.types.BMEdge)]
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(me); bm.free()
     if faces and len(me.polygons) > faces or subdiv:
         ob = bpy.data.objects.new("w", me); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
@@ -288,14 +283,16 @@ def picture(name, p, size=1024, contrast=1., flat=(), nsize=None, ao=True, alpha
         save(name + "_n", t[..., :3], 88); has = True
     texs[name]["n"] = has; return name
 
-def add(name, p, tex=None, mat="cloth", sex="m", cov=None, delete=None, face=False, shell=None, **o):
+def add(name, p, tex=None, mat="cloth", sex="m", cov=None, delete=None, face=False, shell=None, bare=None, **o):
     hide = np.zeros(NV, bool); near = np.zeros(NV, bool)
     if cov is not None: hide |= cov; near |= RAW; near |= np.array([any(near[q] for q in nbr[i]) for i in range(NV)])
+    if bare is not None: near[M[sex][:, 1] > bare] = False   # (next to a strap the skin does not give way, or the strap would float)
     if delete: hide[[i for i in delete if i < NV]] = True
     parts.append(dict(name=name, p=p, tex=tex, mat=mat, hide=hide, near=near, face=face, shell=shell, **o)); print(f"piece {name:16s} v{len(p.idx):6d} f{len(p.faces):6d} hides {int(hide.sum()):6d} tex {tex}")
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "wardrobe.py")).read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "faces.py")).read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "clothes.py")).read())
 
 # ---------- writing ----------
 blobs, at = [], 0
@@ -351,6 +348,7 @@ for P in parts:
         ix += tri([r])
     uv = np.array(uv); src = np.array(src); umin = np.floor(uv.min()); umax = max(1, np.ceil(uv.max() - umin))
     w = (W[p.idx] * np.clip(p.w, 0, None)[..., None]).sum(1); w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+    if P.get("wt") is not None: w = P["wt"]
     if P.get("bone"): w[:] = 0; w[:, BONES.index(P["bone"])] = 1
     jo, we = top4(w); d = dict(name=P["name"], mat=P["mat"], tex=P["tex"], n=len(src), src=blob("u16", src), uv=blob("u16", np.round((uv - umin) / umax * 65535)), uvs=float(umax), slot=blob("u8", slot), idx=blob("u16", np.array(ix)),
         bi=blob("u16", p.idx), bw=blob("i16", np.round(np.clip(p.w, -3.9, 3.9) * 8192)), bo=blob("i16", np.round(np.clip(p.off * .1, -1, 1) * Q)), scale=[[int(a), int(b), round(float(c), 5)] for a, b, c in p.scale], jo=blob("u8", jo), we=blob("u8", we), hide=blob("u8", np.packbits(P["hide"], bitorder="little")), near=blob("u8", np.packbits(P["near"], bitorder="little")))

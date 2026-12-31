@@ -44,7 +44,9 @@ const SHEEN = "{ float f = pow(1. - clamp(abs(dot(normal, normalize(vViewPositio
 const SKIN_LIGHT = () => T.ShaderChunk.lights_physical_pars_fragment.replace("vec3 irradiance = dotNL * directLight.color;", "vec3 wr = vec3(.30, .13, .08); vec3 irradiance = pow(saturate((vec3(dot(geometryNormal, directLight.direction)) + wr) / (1. + wr)), vec3(1.15)) * directLight.color;")
   .replace("reflectedLight.directSpecular += irradiance *", "reflectedLight.directSpecular += dotNL * directLight.color *"); // (the shine does not creep: at the edge of the light it would explode)
 const CODE = {
-  cloth: { color: "{ float d = 1. - clamp(length(fwidth(vObj)) * 420., 0., 1.); diffuseColor.rgb *= mix(.95, 1.05, vn3(vObj * 26.)) * (1. + (vn3(vObj * 900.) - .5) * .30 * d); kSheen = vSurf.z; }" },
+  // vSurf.w = the weave: 1 plain, 2 twill (denim, suits), 3 knit; its threads fade out before they get finer than the pixels
+  cloth: { color: `{ float d = 1. - clamp(length(fwidth(vObj)) * 420., 0., 1.); diffuseColor.rgb *= mix(.97, 1.03, vn3(vObj * 26.)) * (1. + (vn3(vObj * 900.) - .5) * .16 * d); kSheen = vSurf.z;
+    if (vSurf.w > .5) { vec2 q = vec2(vObj.x + vObj.z * .8, vObj.y) * (vSurf.w > 2.5 ? 2600. : 3400.), a = vSurf.w > 2.5 ? vec2(q.x, q.y + abs(fract(q.x / 6.2832) - .5) * 5.) : vSurf.w > 1.5 ? vec2(q.x + q.y, q.x - q.y * .3) : q; vec2 w = fwidth(q); float k = 1. - smoothstep(.9, 2., max(w.x, w.y)); diffuseColor.rgb *= 1. + (sin(a.x) + sin(a.y)) * .055 * k; } }` },
   skin: { color: "kSheen = vSurf.z; diffuseColor.rgb *= mix(.97, 1.03, vn3(vObj * 60.));", skin: true },
   // the face on top of it: a picture seen from the front, on the same ground colour as the skin
   face: { vpars: "\nattribute vec3 aFace; varying vec3 vFace;", v: "\nvFace = aFace;", fpars: "\nvarying vec3 vFace; uniform sampler2D tFace; uniform vec3 uGround;", skin: true,
@@ -111,6 +113,8 @@ function material(kind, name) {
 }
 // roughness, metalness, sheen, (fur: hairs per picture)
 const SURF = { skin: [.5, 0, .22, 0], keep: [.35, 0, 0, 0], button: [.3, 0, 0, 0], tie: [.5, 0, .2, 0], shoe: [.45, 0, 0, 0], sole: [.75, 0, 0, 0], hair: [.6, 0, .25, 0], brow: [.7, 0, 0, 0], topDark: [.7, 0, 0, 0], beard: [.55, 0, .15, 0], metal: [.28, .95, 0, 0], frame: [.25, .1, 0, 0], lens: [.08, 0, 0, 0], shirt: [.8, 0, .2, 0], blazer: [.82, 0, .22, 0] }, CLOTH = [.9, 0, .25, 0];
+// what the garments are made of: roughness, metalness, sheen, weave
+const COTTON = [.90, 0, .20, 3], POPLIN = [.78, 0, .14, 1], SATIN = [.46, 0, .30, 1], WOOL = [.84, 0, .26, 2], DENIM = [.88, 0, .10, 2], KNIT = [.96, 0, .42, 3], FABRIC = { tshirt: COTTON, tank: COTTON, crop: COTTON, polo: COTTON, shirt: POPLIN, blouse: SATIN, sweater: KNIT, hoodie: [.94, 0, .36, 3], joggers: [.94, 0, .32, 3], dress: [.80, 0, .24, 1], suit: WOOL, blazer: WOOL, trousers: WOOL, pants: DENIM, cargo: [.90, 0, .12, 2], bermuda: POPLIN, shorts: POPLIN, skirt: WOOL, longskirt: [.80, 0, .24, 1] };
 
 // ---------- what a look is made of ----------
 const lum = (c) => { const [r, g, b] = rgb(c); return r * .3 + g * .6 + b * .1; }, mixc = (a, b, t) => "#" + new T.Color(a).lerp(new T.Color(b), t).getHexString();
@@ -216,11 +220,15 @@ function hatRoom(pos, src, idx, c) {
   };
 }
 
-/** The room below a loose top: its hem and how far it stands off, all around the waist. */
-function hemRoom(p, pos, cz) {
+// a long skirt follows two bones of its own: like the shins, but hanging down behind a leg that is left back
+const HANG = new Set(["longskirt"]), hung = (j) => j === D.B.shinL ? D.bones.length : j === D.B.shinR ? D.bones.length + 1 : j;
+
+/** The room below a loose top (or in a trouser leg: `leg` = its middle x and the height to start from): its hem and how far it stands off, all around. */
+function hemRoom(p, pos, cz, gap, leg) {
+  const cx = leg ? leg[0] : 0, y0 = leg ? leg[1] : .5;
   const NA = 40, NY = 80, H = .015, R = new Float32Array(NA * NY).fill(9), hem = new Float32Array(NA).fill(9), src = p.src, idx = p.idx, arms = new Set(["arm", "fore", "twist", "hand"].flatMap((n) => [D.B[n + "L"], D.B[n + "R"]]));
-  for (let i = 0; i < idx.length; i += 3) { if (arms.has(p.jo[src[idx[i]] * 4])) continue; for (let u = 0; u <= 5; u++) for (let w = 0; w <= 5 - u; w++) { const k = [u / 5, w / 5, 1 - (u + w) / 5]; let x = 0, y = 0, z = -cz; for (let q = 0; q < 3; q++) { const j = src[idx[i + q]] * 3; x += pos[j] * k[q]; y += pos[j + 1] * k[q]; z += pos[j + 2] * k[q]; } const a = ((Math.atan2(x, z) / 6.2832 + 1) % 1) * NA | 0, b = Math.min(NY - 1, Math.max(0, (y - .5) / H | 0)), r = Math.hypot(x, z); R[b * NA + a] = Math.min(R[b * NA + a], r); hem[a] = Math.min(hem[a], y); } }
-  return (x, y, z) => { z -= cz; const f = ((Math.atan2(x, z) / 6.2832 + 1) % 1) * NA, a = f | 0, b = (y - .5) / H | 0, r = Math.hypot(x, z) || 1e-6; let h = -9, m = 9; for (let d = -1; d <= 1; d++) { const q = (a + d + NA) % NA; if (hem[q] < 9) h = Math.max(h, hem[q]); for (let e = -1; e <= 1; e++) if (b + e >= 0 && b + e < NY) m = Math.min(m, R[(b + e) * NA + q]); } return { above: y - h, f: m > 8 ? 1 : Math.min(1, (m - .009) / r) }; };
+  for (let i = 0; i < idx.length; i += 3) { if (arms.has(p.jo[src[idx[i]] * 4]) || (leg && (pos[src[idx[i]] * 3] * cx < 0 || pos[src[idx[i]] * 3 + 1] > y0 + .45))) continue; for (let u = 0; u <= 5; u++) for (let w = 0; w <= 5 - u; w++) { const k = [u / 5, w / 5, 1 - (u + w) / 5]; let x = -cx, y = 0, z = -cz; for (let q = 0; q < 3; q++) { const j = src[idx[i + q]] * 3; x += pos[j] * k[q]; y += pos[j + 1] * k[q]; z += pos[j + 2] * k[q]; } const a = ((Math.atan2(x, z) / 6.2832 + 1) % 1) * NA | 0, b = Math.min(NY - 1, Math.max(0, (y - y0) / H | 0)), r = Math.hypot(x, z); R[b * NA + a] = Math.min(R[b * NA + a], r); hem[a] = Math.min(hem[a], y); } }
+  return (x, y, z) => { x -= cx; z -= cz; const f = ((Math.atan2(x, z) / 6.2832 + 1) % 1) * NA, a = f | 0, b = (y - y0) / H | 0, r = Math.hypot(x, z) || 1e-6; let h = -9, m = 9; for (let d = -1; d <= 1; d++) { const q = (a + d + NA) % NA; if (hem[q] < 9) h = Math.max(h, hem[q]); for (let e = -1; e <= 1; e++) if (b + e >= 0 && b + e < NY) m = Math.min(m, R[(b + e) * NA + q]); } return { above: y - h, f: m > 8 ? 1 : Math.min(1, (m - gap) / r) }; };
 }
 
 const made = new Map(); // look -> its meshes (shared by everybody who wears it)
@@ -239,7 +247,7 @@ export function buildLook(look, color) {
   const on = (m, i) => m[i >> 3] >> (i & 7) & 1, skinHide = bits(list), over = { top: tucked ? bits(layer("bottom")) : null, bottom: tucked ? null : bits(layer("top")), shoe: bits([...layer("bottom"), ...(F.topStyle === "dress" ? layer("top") : [])]) };
 
   // no thighs inside a skirt: they would only come through it
-  const skirt = list.find((q) => ["skirt", "longskirt", "dress", "shorts", "bermuda"].includes(q.p.name.split(".")[0])); if (skirt) { const q = fit(skirt.p, v); let hem = 9; for (let i = 1; i < q.length; i += 3) hem = Math.min(hem, q[i]); const legs = [B.thighL, B.thighR, B.shinL, B.shinR, B.hips]; for (let i = 0; i < NBODY; i++) if (legs.includes(D.joint4[i * 4]) && v[i * 3 + 1] > hem + (/^(shorts|bermuda)/.test(skirt.p.name) ? .012 : .05) && v[i * 3 + 1] < S.J.hips.y) skinHide[i >> 3] |= 1 << (i & 7); }
+  const skirt = list.find((q) => ["skirt", "longskirt", "dress", "shorts", "bermuda"].includes(q.p.name.split(".")[0])); let hem = 9; if (skirt) { const q = fit(skirt.p, v); for (let i = 1; i < q.length; i += 3) hem = Math.min(hem, q[i]); const legs = [B.thighL, B.thighR, B.shinL, B.shinR, B.hips]; for (let i = 0; i < NBODY; i++) if (legs.includes(D.joint4[i * 4]) && v[i * 3 + 1] > hem + (/^(shorts|bermuda)/.test(skirt.p.name) ? .045 : /^long/.test(skirt.p.name) ? .05 : .15) && v[i * 3 + 1] < S.J.hips.y) skinHide[i >> 3] |= 1 << (i & 7); }
 
   // no skin below the waistband: trousers drawn in under a loose top would let it through
   { const b = layer("bottom")[0]; if (b) { const q = fit(b.p, v), NA = 24, up = new Float32Array(NA).fill(-9), cz = S.J.hips.z, at = (x, z) => ((Math.atan2(x, z - cz) / 6.2832 + 1) % 1) * NA | 0, trunk = ["hips", "spine", "chest", "thighL", "thighR"].map((n) => B[n]);
@@ -248,7 +256,7 @@ export function buildLook(look, color) {
 
   // skin: head (with its expressions) and body
   const nrm = (() => { const s = D.skin, all = new Uint16Array(s.head.length + s.body.length); all.set(s.head); all.set(s.body, s.head.length); return normalsOf(v, s.src, all); })(), dark = african > .5, skinT = (dark ? "skind_" : "skin_") + sex, mean = D.tex[skinT].mean, sc = rgb(C.skin).map((c, i) => c / mean[i]);
-  const skinNear = near(list), sunk = new Float32Array(v); for (let i = 0; i < NBODY; i++) if (on(skinNear, i)) for (let k = 0; k < 3; k++) sunk[i * 3 + k] -= nrm[i * 3 + k] * (D.joint4[i * 4] === B.thighL || D.joint4[i * 4] === B.thighR ? .030 : .012); // skin right below cloth gives way
+  const skinNear = near(list), sunk = new Float32Array(v); for (let i = 0; i < NBODY; i++) if (on(skinNear, i)) { const g = hem < 9 ? Math.min(1, Math.max(0, (v[i * 3 + 1] - hem) / .09)) : 1, d = D.joint4[i * 4] === B.thighL || D.joint4[i * 4] === B.thighR ? .030 * g * g * (3 - 2 * g) : .012; for (let k = 0; k < 3; k++) sunk[i * 3 + k] -= nrm[i * 3 + k] * d; } // skin right below cloth gives way
   // colour in the face: warm cheeks, nose and ears, quieter lips for men
   const mo = S.J.mouth, ey = S.J.lidL, fair = 1 - african * .6, bl = (sex === "f" ? .30 : .17) * fair, flush = (x, y, z, seen) => {
     const ax = Math.abs(x), G = (cx, cy, rx, ry) => Math.exp(-(((ax - cx) / rx) ** 2) - ((y - cy) / ry) ** 2), front = z > ey.z - .06 ? 1 : 0, my = mo.y + (ey.y - mo.y) * .42;
@@ -261,7 +269,7 @@ export function buildLook(look, color) {
     const g = morph ? group("face", skinT + "|face_" + sex + face, tag) : group("skin", skinT, tag), map = new Map(), s = D.skin; g.shadow = true; if (morph) g.M = UN.map(() => []);
     for (let i = 0; i < idx.length; i += 3) {
       const t = [idx[i], idx[i + 1], idx[i + 2]]; if (t.every((q) => on(skinHide, s.src[q]))) continue;
-      for (const q of t) { let j = map.get(q); if (j === undefined) { j = g.P.length / 3; map.set(q, j); const a = s.src[q], b = a * 3; g.P.push(sunk[b], sunk[b + 1], sunk[b + 2]); g.N.push(nrm[b], nrm[b + 1], nrm[b + 2]); g.U.push(s.uv[q * 2] / 65535, s.uv[q * 2 + 1] / 65535); if (morph) { const fa = S.front(a), [cr, cg, cb] = flush(v[b], v[b + 1], v[b + 2], fa[2]); g.C.push(sc[0] * cr, sc[1] * cg, sc[2] * cb); } else { const kn = Math.max(...knees.map((q) => Math.exp(-(((v[b] - q.x) / .07) ** 2) - ((v[b + 1] - q.y) / .085) ** 2))); g.C.push(sc[0] * (1 - .10 * kn), sc[1] * (1 + .22 * kn), sc[2] * (1 + .30 * kn)); } g.S.push(...SURF.skin); if (morph) g.A.push(...S.front(a)); for (let k = 0; k < 4; k++) { g.J.push(D.joint4[a * 4 + k]); g.W.push(D.weight4[a * 4 + k]); } if (morph) units.forEach((w, k) => g.M[k].push(w[b] - v[b], w[b + 1] - v[b + 1], w[b + 2] - v[b + 2])); } g.I.push(j); }
+      for (const q of t) { let j = map.get(q); if (j === undefined) { j = g.P.length / 3; map.set(q, j); const a = s.src[q], b = a * 3; g.P.push(sunk[b], sunk[b + 1], sunk[b + 2]); g.N.push(nrm[b], nrm[b + 1], nrm[b + 2]); g.U.push(s.uv[q * 2] / 65535, s.uv[q * 2 + 1] / 65535); if (morph) { const fa = S.front(a), [cr, cg, cb] = flush(v[b], v[b + 1], v[b + 2], fa[2]); g.C.push(sc[0] * cr, sc[1] * cg, sc[2] * cb); } else { const kn = Math.max(...knees.map((q) => Math.exp(-(((v[b] - q.x) / .07) ** 2) - ((v[b + 1] - q.y) / .085) ** 2))); g.C.push(sc[0] * (1 + .02 * kn), sc[1] * (1 + .34 * kn), sc[2] * (1 + .46 * kn)); } g.S.push(...SURF.skin); if (morph) g.A.push(...S.front(a)); for (let k = 0; k < 4; k++) { g.J.push(D.joint4[a * 4 + k]); g.W.push(D.weight4[a * 4 + k]); } if (morph) units.forEach((w, k) => g.M[k].push(w[b] - v[b], w[b + 1] - v[b + 1], w[b + 2] - v[b + 2])); } g.I.push(j); }
     }
   };
   skinPart(D.skin.head, "head", true); skinPart(D.skin.body, "body", false);
@@ -291,7 +299,10 @@ export function buildLook(look, color) {
     const pos = fitB(v), n = p.n, N = normalsOf(pos, p.src, p.idx), kind = fur ? "fur" : ly === "glasses" ? "cloth" : p.mat === "lock" ? "lock" : p.mat === "hair" ? "hair" : p.mat === "brow" ? "brow" : p.mat === "keep" ? "keep" : p.mat === "eye" ? "eye" : p.mat === "cornea" ? "cornea" : "cloth";
     if (ly === "hat") room = hatRoom(pos, p.src, p.idx, crown);
     if (ly === "hair" && room) for (let i = 0; i < pos.length; i += 3) { const x = pos[i] - crown.x, y = pos[i + 1] - crown.y, z = pos[i + 2] - crown.z; const a = p.bi[i] * 3, f = room(x, y, z, p.hn ? Math.hypot(x, y, z) - (pos[i] - v[a]) * nrm[a] - (pos[i + 1] - v[a + 1]) * nrm[a + 1] - (pos[i + 2] - v[a + 2]) * nrm[a + 2] : 0); if (f < 1) { pos[i] = crown.x + x * f; pos[i + 1] = crown.y + y * f; pos[i + 2] = crown.z + z * f; } }
-    let high = null; if (ly === "bottom" && !tucked && topP) { const q = hemRoom(topP.p, fit(topP.p, v), S.J.hips.z); high = new Uint8Array(pos.length / 3); for (let i = 0; i < pos.length; i += 3) { const { above, f } = q(pos[i], pos[i + 1], pos[i + 2]); if (above > .07) high[i / 3] = 1; if (above > -.022) { pos[i] *= f; pos[i + 2] = S.J.hips.z + (pos[i + 2] - S.J.hips.z) * f; } } } // trousers and skirts stay inside a loose top
+    let high = null; const soften = /skirt/.test(p.name) ? .16 : .075; if (ly === "bottom" && !tucked && topP) { const q = hemRoom(topP.p, fit(topP.p, v), S.J.hips.z, /skirt/.test(p.name) ? .016 : .008); high = new Uint8Array(pos.length / 3); for (let i = 0; i < pos.length; i += 3) { const { above, f } = q(pos[i], pos[i + 1], pos[i + 2]); if (above > .07) high[i / 3] = 1; if (above > -soften) { const t = Math.min(1, (above + soften) / (soften - .02)), g = 1 - (1 - f) * t * t * (3 - 2 * t); pos[i] *= g; pos[i + 2] = S.J.hips.z + (pos[i + 2] - S.J.hips.z) * g; } } } // trousers and skirts stay inside a loose top
+    const legs_ = layer("bottom")[0]; if (ly === "shoe" && legs_ && /^(pants|trousers|cargo|joggers)/.test(legs_.p.name)) for (const f of [S.J.footL, S.J.footR]) { // the shaft of a shoe stays inside the trouser leg
+      const q = hemRoom(legs_.p, fit(legs_.p, v), f.z, .005, [f.x, 0]); for (let i = 0; i < pos.length; i += 3) if (pos[i] * f.x > 0) { const { above, f: k } = q(pos[i], pos[i + 1], pos[i + 2]); if (above > -.004 && above < 1) { pos[i] = f.x + (pos[i] - f.x) * k; pos[i + 2] = f.z + (pos[i + 2] - f.z) * k; } }
+    }
     const hide = ly === "bottom" ? null : over[ly], ankle = S.J.footL.y + .015, lens = D.S.lens, tie = D.S.tie, noTie = F.topStyle === "blazer", morph = p.face ? units.map((w, k) => (k >= UN.length - 2 || (kind === "cornea" && UN[k] === "blink") ? roll(pos, UN[k], kind) : p.name === "teeth" ? bite(p, pos, w, UN[k], low) : fitB(w))) : null, layers = fur ? fur[1] : 1;
     for (let l = 0; l < layers; l++) {
       const ground = fur && l === 0, map = new Map(), lk = layers > 1 ? l / (layers - 1) : 0, len = fur ? fur[0] * lk : 0;
@@ -301,10 +312,10 @@ export function buildLook(look, color) {
         for (const q of t) {
           let j = map.get(q); if (j !== undefined && map.g !== g) j = map.get(q + "g" + sl0);
           if (j === undefined) {
-            j = g.P.length / 3; map.set(map.g && map.g !== g ? q + "g" + sl0 : q, j); map.g ||= g; const a = p.src[q], b = a * 3, sc_ = slotC[p.slot[q]], sf = slotS[p.slot[q]], m = p.tex && !fur && kind !== "lock" && kind !== "keep" && kind !== "eye" ? k0 : 1, dn = fur ? p.shell[q] / 255 : 0, ln = len * (fur === FUR.afro ? .18 + .82 * dn * dn : fur && p.name === "mohawk" ? Math.min(1, .35 + dn * .75) : Math.min(1, .4 + dn * .8));
+            j = g.P.length / 3; map.set(map.g && map.g !== g ? q + "g" + sl0 : q, j); map.g ||= g; const a = p.src[q], b = a * 3, sc_ = slotC[p.slot[q]], sf = (/^(top|bottom|blazer)$/.test(D.slots[p.slot[q]]) && FABRIC[ly === "top" ? F.topStyle : p.name.split(".")[0]]) || slotS[p.slot[q]], m = p.tex && !fur && kind !== "lock" && kind !== "keep" && kind !== "eye" ? k0 : 1, dn = fur ? p.shell[q] / 255 : 0, ln = len * (fur === FUR.afro ? .18 + .82 * dn * dn : fur && p.name === "mohawk" ? Math.min(1, .35 + dn * .75) : Math.min(1, .4 + dn * .8));
             g.P.push(pos[b] + N[b] * ln, pos[b + 1] + N[b + 1] * ln - (fur ? fur[3] * ln * lk * .7 : 0), pos[b + 2] + N[b + 2] * ln); if (p.hn) { g.N.push(p.hn[q * 3] / 127, p.hn[q * 3 + 1] / 127, p.hn[q * 3 + 2] / 127); g.T.push(p.ht[q * 3] / 127, p.ht[q * 3 + 1] / 127, p.ht[q * 3 + 2] / 127); } else g.N.push(N[b], N[b + 1], N[b + 2]); g.U.push(p.uv[q * 2] / 65535 * p.uvs, p.uv[q * 2 + 1] / 65535 * p.uvs);
             if (kind === "eye") g.C.push(...rgb(F.eyes)); else if (kind === "keep") { const dp = Math.min(1, Math.max(.10, 1 - (mo.z - .006 - pos[b + 2]) / .026)) * (p.name === "teeth" ? 1.12 : .5); g.C.push(dp, dp * .97, dp * .93); } /* deep in the mouth it is dark */ else g.C.push(sc_[0] * m, sc_[1] * m, sc_[2] * m); if (fur) { g.S.push(sf[0] + .1, 0, sf[2], ground ? fur[4] : fur[2]); g.F.push(lk, dn); } else if (p.hs) for (let k = 0; k < 4; k++) g.S.push(p.hs[q * 4 + k] / 255); else if (kind === "brow") g.S.push(.7, 0, 0, /^lash/.test(p.name) ? (pos[b + 1] > ey.y - .001 ? lash : 0) : .9) /* the lower lashes are in the picture */; else g.S.push(...sf);
-            for (let k = 0; k < 4; k++) { g.J.push(p.jo[a * 4 + k]); g.W.push(p.we[a * 4 + k]); } if (g.M) (morph || units).forEach((w, k) => (morph ? g.M[k].push(w[b] - pos[b], w[b + 1] - pos[b + 1], w[b + 2] - pos[b + 2]) : g.M[k].push(0, 0, 0)));
+            for (let k = 0; k < 4; k++) { g.J.push(HANG.has(p.name) ? hung(p.jo[a * 4 + k]) : p.jo[a * 4 + k]); g.W.push(p.we[a * 4 + k]); } if (g.M) (morph || units).forEach((w, k) => (morph ? g.M[k].push(w[b] - pos[b], w[b + 1] - pos[b + 1], w[b + 2] - pos[b + 2]) : g.M[k].push(0, 0, 0)));
           } g.I.push(j);
         }
       }
@@ -385,7 +396,7 @@ export class Person {
     this.body = new T.Group(); this.root.add(this.body);
     this.bones = D.bones.map((n) => { const b = new T.Bone(); b.name = n; return b; });
     D.parent.forEach((p, i) => { if (p >= 0) this.bones[p].add(this.bones[i]); });
-    this.by = Object.fromEntries(D.bones.map((n, i) => [n, this.bones[i]])); this.body.add(this.bones[0]); this.meshes = []; this.cur = null; this.props = {}; this.yaw = 0;
+    this.by = Object.fromEntries(D.bones.map((n, i) => [n, this.bones[i]])); this.hems = ["L", "R"].map((q) => { const b = new T.Bone(); this.by[SIDE[q].thigh].add(b); return b; }); this.body.add(this.bones[0]); this.by.head.scale.setScalar(.95); this.meshes = []; this.cur = null; this.props = {}; this.yaw = 0;
   }
   get ready() { return !this.look || this.look.ready; }
   wear(look, color) {
@@ -393,7 +404,7 @@ export class Person {
     if (this.look) this.look.users--; L.users = (L.users || 0) + 1; this.look = L; this.sex = L.sex; this.sc = TALL[L.sex] / L.S.top; this.body.scale.setScalar(this.sc);
     const N = L.S.J; this.N = N; const J = this.J = D.bones.map((n) => N[n]);
     this.bones.forEach((b, i) => { const p = D.parent[i]; b.position.copy(J[i]); if (p >= 0) b.position.sub(J[p]); });
-    for (const m of this.meshes) m.removeFromParent(); this.skel?.dispose(); this.skel = new T.Skeleton(this.bones, J.map((j) => new T.Matrix4().makeTranslation(-j.x, -j.y, -j.z)));
+    for (const m of this.meshes) m.removeFromParent(); this.skel?.dispose(); this.hems.forEach((b, i) => b.position.copy(this.by[i ? "shinR" : "shinL"].position)); this.skel = new T.Skeleton([...this.bones, ...this.hems], [...J, N.shinL, N.shinR].map((j) => new T.Matrix4().makeTranslation(-j.x, -j.y, -j.z)));
     this.meshes = L.meshes.map((q) => { const m = new T.SkinnedMesh(q.geo, q.mat); m.castShadow = q.shadow; m.receiveShadow = q.order < 2; m.frustumCulled = false; m.renderOrder = q.order; m.bind(this.skel, new T.Matrix4()); m.inside = q.inside; this.body.add(m); return m; });
     const B = D.B; this.len = {}; this.curl = {}; this.palm = {};
     for (const s of ["L", "R"]) {
@@ -501,7 +512,7 @@ export class Person {
     R("spine", lean * .55, tw * .5, side * .5); R("chest", lean * .45 + mixN("breath", 20), tw * .5, side * .5);
     // somebody to look at: the eyes are there first, the head follows, and does not go all the way
     const at = P.look; if (at) { const y = Math.max(-1.15, Math.min(1.15, at[0])), x = Math.max(-.6, Math.min(.6, at[1])); P.headYaw = P.headYaw * .3 + (y - (P.hipYaw || 0) - (P.twist || 0)) * .78; P.headPitch = P.headPitch * .5 + x * .7 - .02; }
-    const wy = P.headYaw, wp = P.headPitch, hp = mixN("headPitch", P.brisk ? 14 : 7), hyaw = mixN("headYaw", P.brisk ? 12 : at ? 5.5 : 6), hr = mixN("headRoll", P.brisk ? 14 : 4.5); R("neck", hp * .35 - lean * .15, hyaw * .35, hr * .4); R("head", hp * .65 - lean * .25, hyaw * .65, hr * .6);
+    const wy = P.headYaw, wp = P.headPitch, hp = mixN("headPitch", P.brisk ? 14 : 7), hyaw = mixN("headYaw", P.brisk ? 12 : at ? 5.5 : 6), hr = mixN("headRoll", P.brisk ? 14 : 4.5); R("neck", hp * .35 - lean * .15 - .11, hyaw * .35, hr * .4); R("head", hp * .65 - lean * .25 + .11, hyaw * .65, hr * .6);
     // the face
     const f = P.face || { blink: P.lid || 0, jaw: (P.mouth || 0) * .8, smile: .15 + (P.smile || 0) * .8, up: Math.max(0, P.brow || 0) * .6 }, E = C.face ||= {}, V = W.face ||= {};
     if (at) { f.gx = at[0] - (C.hipYaw + tw + hyaw) + (f.gx || 0) * .12; f.gy = at[1] - hp + (f.gy || 0) * .12; }
@@ -528,6 +539,7 @@ export class Person {
     for (const s of ["L", "R"]) {
       const sg = s === "L" ? 1 : -1, f = F[s], roll0 = clamp(f.roll, -.45, 1.05), an = J[B[SIDE[s].foot]], tj = J[B[SIDE[s].toe]], py = -an.y, pz = roll0 > 0 ? tj.z - an.z : -.05 / S, c = Math.cos(roll0), sn = Math.sin(roll0), uy = py - (py * c - pz * sn), uz = pz - (py * sn + pz * c); // the foot rolls about its heel or its ball, whichever is on the floor
       const wl = solve(SIDE[s].thigh, SIDE[s].shin, this.len[SIDE[s].leg], hipsP, hipsQ, aim.set(f.x / S + Math.sin(f.yaw) * uz, f.y / S + an.y + lift + uy, an.z + f.z / S + Math.cos(f.yaw) * uz), poleIn.set(sg * mixN(SIDE[s].knee, 9, .12) + Math.sin(f.yaw) * .5, 0, 1)); footW.setFromEuler(eu.set(roll0, f.yaw, 0, "YXZ"));
+      { const l = v1.copy(this.len[SIDE[s].leg][1]).applyQuaternion(wl), back = Math.atan2(-l.z, -l.y), more = Math.max(0, back - .12) * .55; this.hems[s === "L" ? 0 : 1].quaternion.copy(this.bone(SIDE[s].shin).quaternion).multiply(q1.copy(wl).invert()).multiply(q2.setFromAxisAngle(v2.set(1, 0, 0), -more)).multiply(wl); }
       this.bone(SIDE[s].foot).quaternion.copy(wl.invert()).multiply(footW); this.bone(SIDE[s].toe).quaternion.setFromEuler(eu.set(-Math.max(0, roll0) * (1 - .75 * Math.min(1, f.y / .04)), 0, 0));
       const cl = this.bone(SIDE[s].clav), hv = reach(SIDE[s].hand, P[SIDE[s].rate] || fast), sp = W[SIDE[s].hand], near = mixN(SIDE[s].at, 9), h = [hv[0] + fx * near, hv[1] + fy * near, hv[2] + fz * near];
       if (!still) { // not through the desk, the chest or the face

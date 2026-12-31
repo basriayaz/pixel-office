@@ -52,9 +52,9 @@ function body(M, o) {
   const br = o.still ? 0 : breathe(t, id), P = {
     sit: sitting ? (free ? o.seatKind || "sofa" : "desk") : null, still: !!o.still, eyeY: M.eye + dy, mid: hip,
     hx: 0, hipY: hip, hz: 0, hipPitch: 0, hipYaw: 0, hipRoll: 0, lean: .02 - .03 * K.upright, twist: 0, side: 0, breath: o.still ? 0 : .006 - .026 * br, headPitch: .03, headYaw: 0, headRoll: .035 * K.tilt,
-    shrugL: .022 * br - .05, shrugR: .022 * br - .05, lid: 0, mouth: 0, smile: 0, brow: 0,
-    footL: [.115, 0, 0], footR: [-.115, 0, 0], toeL: 0, toeR: 0, kneeL: .12, kneeR: .12, outL: .16, outR: .16,
-    handL: [M.shX + .085, sh - M.arm * .965, .05], handR: [-M.shX - .085, sh - M.arm * .965, .05], poleL: [.3, -.1, -1], poleR: [-.3, -.1, -1], wristL: [0, 0, 0], wristR: [0, 0, 0], curlL: .62 + .14 * K.tilt, curlR: .62 - .14 * K.tilt,
+    shrugL: .022 * br - (M.fem ? .05 : .09), shrugR: .022 * br - (M.fem ? .05 : .09), lid: 0, mouth: 0, smile: 0, brow: 0,
+    footL: [M.fem ? .070 : .122, 0, 0], footR: [M.fem ? -.070 : -.122, 0, 0], toeL: 0, toeR: 0, kneeL: .12, kneeR: .12, outL: .16, outR: .16,
+    handL: [M.shX + .040, sh - M.arm * .988, .025], handR: [-M.shX - .040, sh - M.arm * .988, .025], poleL: [.3, -.1, -1], poleR: [-.3, -.1, -1], wristL: [0, 0, 0], wristR: [0, 0, 0], curlL: .62 + .14 * K.tilt, curlR: .62 - .14 * K.tilt,
     hold: null, holdAt: [0, 0, 0, 0, 0, 0], holdBy: null, fast: 14, legRate: 14,
   };
   const both = (l) => { P.handL = [l[0], l[1], l[2]]; P.handR = [-l[0], l[1], l[2]]; };
@@ -72,13 +72,13 @@ function body(M, o) {
   if (!sitting && a !== "walk") {
     // (the hip of that leg is high, the shoulder above it low; the hips lead, the chest and the head answer)
     const w = slot(t, 8600, id, 60), leg = o.still ? .6 * K.side : dice(id, w.i, 61) > .5 ? 1 : -1, k = leg * (o.still ? 1 : .75 + .35 * dice(id, w.i, 62)), D = (ms, n) => (o.still ? 0 : drift(t, ms, id, n));
-    P.hx = .046 * k + .010 * D(2300, 126); P.hz = .012 * D(2900, 128); P.hipRoll = .060 * k; P.side = -.098 * k + .012 * D(3300, 130); P.hipYaw = .05 * k; P.twist = -.07 * k + .035 * D(4100, 132); P.lean += .014 * D(2600, 134); P.headRoll += .035 * k; P.hipY += .004;
-    const f = k > 0 ? "R" : "L", q = k > 0 ? -1 : 1, z = o.still ? .5 : dice(id, w.i, 63); P["foot" + f] = [q * (.122 + .03 * z), 0, .035 + .05 * z]; P["knee" + f] = .3; P["out" + f] = .24 + .2 * z;
+    P.hx = .024 * k + .010 * D(2300, 126); P.hz = (M.fem ? .022 : .042) + .012 * D(2900, 128); P.hipRoll = .036 * k; P.side = -.056 * k + .012 * D(3300, 130); P.hipYaw = .03 * k; P.twist = -.045 * k + .035 * D(4100, 132); P.lean += .014 * D(2600, 134); P.headRoll += .035 * k; P.hipY += .020;
+    const f = k > 0 ? "R" : "L", q = k > 0 ? -1 : 1, z = o.still ? .5 : dice(id, w.i, 63); P["foot" + f] = [q * ((M.fem ? .076 : .126) + .020 * z), 0, .035 + .05 * z]; P["knee" + f] = .3; P["out" + f] = (M.fem ? .16 : .22) + .18 * z;
   }
 
   if (sitting) {
     const fz = free && o.seatKind === "stool" ? .3 : .37;
-    P.footL = [.12, 0, fz]; P.footR = [-.12, 0, fz - .03]; P.kneeL = P.kneeR = .16; P.hipPitch = -.04; P.hz = seated ? .16 : free && o.seatKind === "sofa" ? .06 : 0;
+    const fx = M.fem ? .072 : .12; P.footL = [fx, 0, fz]; P.footR = [-fx, 0, fz - .03]; P.kneeL = P.kneeR = M.fem ? .02 : .16; if (M.fem) P.outL = P.outR = .06; P.hipPitch = -.04; P.hz = seated ? .16 : free && o.seatKind === "sofa" ? .06 : 0;
     P.footL[2] += P.hz; P.footR[2] += P.hz;
     if (!o.still) { // nobody sits like a statue: the weight wanders, a foot is drawn in, the other put forward
       const g = slot(t, 15000, id, 140), q = dice(id, g.i, 141), h = dice(id, g.i, 142) > .5 ? "L" : "R", k = h === "L" ? 1 : -1; if (q < .62) { P["foot" + h][2] -= .11 + .06 * q; P["toe" + h] = .42; P["foot" + (h === "L" ? "R" : "L")][2] += .035; } P["knee" + h] += .10 * dice(id, g.i, 143);
@@ -231,7 +231,7 @@ function body(M, o) {
     }
   }
   // arms that hang: from wherever the shoulders are now
-  if (!sitting && a !== "walk") { const r = P.hipRoll + P.side, up = sh - hip, yw = P.hipYaw + P.twist; for (const h of ["L", "R"]) { const q = h === "L" ? 1 : -1, l = q > 0 ? loose[0] : loose[1]; if (P["hand" + h] !== l) continue; lay(P, h, l, [-.05, -1, .20, -.96, -.02, -.28], null); l[0] = q * (M.shX + (M.fem ? .075 : .068)) + P.hx - up * r + .004 * q * br; l[1] = P.hipY + up - M.arm * (q === K.side ? .93 : .95) + q * M.shX * r; l[2] = .045 + P.hz + up * P.lean - q * M.shX * yw; } }
+  if (!sitting && a !== "walk") { const r = P.hipRoll + P.side, up = sh - hip, yw = P.hipYaw + P.twist; for (const h of ["L", "R"]) { const q = h === "L" ? 1 : -1, l = q > 0 ? loose[0] : loose[1]; if (P["hand" + h] !== l) continue; lay(P, h, l, [-.05, -1, .20, -.96, -.02, -.28], null); l[0] = q * (M.shX + (M.fem ? .044 : .046)) + P.hx - up * r + .004 * q * br; l[1] = P.hipY + up - M.arm * (q === K.side ? .982 : .988) + q * M.shX * r; l[2] = .062 + P.hz + up * P.lean - q * M.shX * yw; } }
   // hands that hold something grip it from the side; a hand at the face turns its palm to it
   if (P.hold) { if (P.holdBy !== "L") P.thumbR = null; if (P.holdBy !== "R") P.thumbL = null; }
   if (a === "wave" || o.hand || a === "stretch" || o.micro === "stretch" || o.speaks || a === "clapsit") P.thumbR = null; if (a === "stretch" || o.micro === "stretch" || o.speaks || a === "clapsit") P.thumbL = null;

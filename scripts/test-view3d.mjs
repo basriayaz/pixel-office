@@ -6,11 +6,12 @@ import zlib from "node:zlib";
 const web = path.resolve(import.meta.dirname, "..", "web"), read = (f) => fs.readFileSync(path.join(web, f), "utf8");
 const ctx = { window: {}, console }; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(read("layout.js"), ctx);
 const L = ctx.POLayout || ctx.window.POLayout || vm.runInContext("POLayout", ctx);
-const src = Object.fromEntries(["furniture", "decor", "themes", "floors"].map((f) => [f, read(`office3d/${f}.js`)])), office = read("office.js"), miss = [];
+const pieces = fs.readdirSync(path.join(web, "office3d/pieces")), all = (...n) => n.map((f) => read(`office3d/pieces/${f}.js`)).join("\n");
+const src = { furniture: all("kitchen", "work", "lounge"), decor: all(...pieces.map((f) => f.slice(0, -3))), themes: read("office3d/themes.js").replace(/export const THEMED = \{(.*)\}/, (_, l) => l.replace(/\w+/g, "$&:")), floors: read("office3d/floors.js") }, office = read("office.js"), miss = [];
 const has = (s, name) => new RegExp(`(^|[\\s,{"'.])${name}["']?\\s*[(:=]`, "m").test(s);
 for (const [k, T] of Object.entries(L.TYPES)) {
-  if (T.wall) { if (!has(src.decor, k)) miss.push(`wall piece ${k} (office3d/decor.js)`); }
-  else if (k !== "rug" && k !== "desk" && !has(src.furniture, k)) miss.push(`piece ${k} (office3d/furniture.js)`);
+  if (T.wall) { if (!has(src.decor, k)) miss.push(`wall piece ${k} (office3d/pieces/)`); }
+  else if (k !== "rug" && k !== "desk" && !has(src.furniture, k)) miss.push(`piece ${k} (office3d/pieces/)`);
 }
 const block = office.slice(office.indexOf("const THEMES = {")), listed = [...block.slice(0, block.indexOf("\n};")).matchAll(/^  (\w+): \{/gm)].map((m) => m[1]);
 const themes = [...new Set([...listed, ...[...office.matchAll(/THEME_NAMES\.push\("(\w+)"\)/g)].map((m) => m[1])])].filter((t) => t !== "default");

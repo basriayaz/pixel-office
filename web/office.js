@@ -506,7 +506,7 @@ class Office {
         const gx = next.tx * TILE, gy = next.ty * TILE;
         const dx = gx - e.x, dy = gy - e.y;
         const dist = Math.hypot(dx, dy);
-        const step = WALK_SPEED * dt;
+        const step = (this.walkSpeed || WALK_SPEED) * dt;
         e.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
         if (dist <= step) {
           e.x = gx; e.y = gy; e.tx = next.tx; e.ty = next.ty;

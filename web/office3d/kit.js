@@ -52,7 +52,7 @@ export class Kit {
   }
   /** Box with soft edges; r = edge radius. */
   box(w, h, d, x, y, z, col, fin = "matte", o = {}) {
-    const r = Math.min(o.r ?? .025, w / 2.02, h / 2.02, d / 2.02), seg = o.seg || (r > .05 ? 3 : 1);
+    const r = Math.min(o.r ?? .025, w / 2.02, h / 2.02, d / 2.02), seg = o.seg || (r > .05 ? 3 : r > .012 ? 2 : 1);
     return this.add(cached(`b${R(w)},${R(h)},${R(d)},${R(r)},${seg}`, () => new T.RoundedBoxGeometry(w, h, d, seg, r)), col, fin, x, y + h / 2, z, o);
   }
   /** Cylinder / cone: r0 at the bottom, r1 on top. */
@@ -92,6 +92,23 @@ export class Kit {
       q.computeVertexNormals(); return q;
     });
     return this.add(g, col, fin, x, y + h / 2, z, o);
+  }
+  /** An upholstery cushion: firm edges, a filled top (puff), hollows from use (sag), creases, and a seam cord around both rims (piping: its colour, false = none). */
+  cushion(w, h, d, x, y, z, col, fin = "fabric", o = {}) {
+    const puff = o.puff ?? .18, sag = o.sag ?? 0, r = Math.min(o.r ?? .05, h * .48), cr = o.crease ?? .004;
+    const at = (u, v, top) => { const e = (q) => 1 - Math.abs(q) ** 6, k = e(u) * e(v), s = Math.exp(-(u * u + v * v) * 3); return top * (h / 2 + k * h * puff * .5) - (top > 0 ? s * sag : 0) + Math.sin(u * 7 + v * 4.3) * Math.sin(v * 9 - u * 3) * cr * k; };
+    const g = cached(`q${[w, h, d, puff, sag, r, cr].map(R)}`, () => {
+      const n = 18, q = new T.BoxGeometry(1, 1, 1, n, 6, n), P = q.attributes.position, c = r * 1.6;
+      for (let i = 0; i < P.count; i++) {
+        let u = P.getX(i) * 2, t = P.getY(i) * 2, v = P.getZ(i) * 2; const side = Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 2.6)), X = u * w / 2, Z = v * d / 2, ix = Math.max(0, Math.abs(X) - w / 2 + c), iz = Math.max(0, Math.abs(Z) - d / 2 + c), l = Math.max(ix, iz), m = Math.hypot(ix, iz) || 1, f = l > 0 ? l / m : 1; // round corners
+        const wall = Math.max(Math.abs(u), Math.abs(v)) > .999, inset = r * .45 * (ix && iz ? .7 : 1) * (wall ? 1 - side : 1) * Math.max(Math.abs(u), Math.abs(v)) ** 8; let px = Math.sign(X) * (ix ? w / 2 - c + ix * f : Math.abs(X)), pz = Math.sign(Z) * (iz ? d / 2 - c + iz * f : Math.abs(Z)); px -= Math.sign(px) * inset * Math.min(1, Math.abs(u) ** 8); pz -= Math.sign(pz) * inset * Math.min(1, Math.abs(v) ** 8);
+        P.setXYZ(i, px, Math.abs(t) > .999 ? at(u, v, Math.sign(t)) : t * h / 2, pz);
+      }
+      const m = new Map(), key = (i) => `${R(P.getX(i))},${R(P.getY(i))},${R(P.getZ(i))}`, N = []; q.computeVertexNormals(); const A = q.attributes.normal; for (let i = 0; i < P.count; i++) { const k = key(i), e = m.get(k) || new T.Vector3(); e.x += A.getX(i); e.y += A.getY(i); e.z += A.getZ(i); m.set(k, e); } for (let i = 0; i < P.count; i++) { const e = m.get(key(i)).clone().normalize(); N.push(e.x, e.y, e.z); } q.setAttribute("normal", new T.Float32BufferAttribute(N, 3)); return q;
+    });
+    this.add(g, col, fin, x, y + h / 2, z, o);
+    if (o.piping !== false) { const a = w / 2 - r * .42, b = d / 2 - r * .42, c = r * 1.5, pts = (yy) => { const p = []; for (const [sx, sz, q] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= 3; i++) { const t = (q + i / 3) * Math.PI / 2; p.push([sx * (a - c) + Math.cos(t) * c, yy, sz * (b - c) + Math.sin(t) * c]); } return p; }; this.tilt(x, y + h / 2, z, o.rx || 0, o.ry || 0, o.rz || 0, (k) => { for (const s of [1, -1]) k.tube(pts(s * h * .47), o.cord ?? .008, o.piping || tone(col, -.06), fin, { closed: true, n: 64, m: 5 }); }); }
+    return this;
   }
   /** A thin surface through rows of points, seen from both sides (leaves, cloth). */
   strip(rows, col, fin = "leaf", o = {}) {

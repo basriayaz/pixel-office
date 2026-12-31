@@ -8,7 +8,8 @@ import { pose, bodyOf, SEAT } from "./poses.js";
 import { dice } from "./face.js";
 import { buildItem, blobMesh, blobsOf, deskExtras } from "./build.js";
 import { SCREEN, chair } from "./furniture.js";
-import { buildShell } from "./shell.js";
+import { buildShell, surroundings, windowLight } from "./shell.js";
+import { pane } from "./floors.js";
 import { drawScreen } from "./screens.js";
 import { overhead } from "./hud.js";
 import { WALL_H } from "./decor.js";
@@ -20,13 +21,12 @@ const LIGHTS = 8, DEF = { yaw: 0, pitch: .84, zoom: 1, tx: 15, tz: 9.3 };
 const tween = (a, b, dt, r) => a + (b - a) * (1 - Math.exp(-dt * r));
 
 export function lightRig(scene, renderer, shadow = 4096) {
-  const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(new T.RoomEnvironment(), .04).texture; pm.dispose();
-  const sun = new T.DirectionalLight("#fff0dc", 2.1); sun.position.set(6, 22, 24); sun.target.position.set(15, 0, 9); sun.castShadow = true;
-  const c = sun.shadow.camera; c.left = -18; c.right = 18; c.top = 13; c.bottom = -13; c.near = 1; c.far = 60; sun.shadow.mapSize.set(shadow, shadow); sun.shadow.normalBias = .045; sun.shadow.bias = -.0002; sun.shadow.radius = 3;
-  scene.add(sun, sun.target); const hemi = new T.HemisphereLight("#dfeaff", "#b99f82", .35); scene.add(hemi); scene.environmentIntensity = .52; return { sun, hemi };
+  const day = surroundings(renderer), night = surroundings(renderer, true); scene.environment = day;
+  const sun = new T.DirectionalLight("#fff1de", 2.1); sun.position.set(6, 22, 24); sun.target.position.set(15, 0, 9); sun.castShadow = true;
+  const c = sun.shadow.camera; c.left = -18; c.right = 18; c.top = 13; c.bottom = -13; c.near = 1; c.far = 60; sun.shadow.mapSize.set(shadow, shadow); sun.shadow.normalBias = .03; sun.shadow.bias = -.0002; sun.shadow.radius = 3;
+  scene.add(sun, sun.target); const hemi = new T.HemisphereLight("#d6e4ff", "#b99f82", .35); scene.add(hemi); scene.environmentIntensity = .52; return { sun, hemi, day, night };
 }
 
-const SITS = /^(sit|type|wave|slump|sip|stretch|yawn|doze|clapsit|sitfree|dozefree)$/;
 export class View3D {
   static async create(office) { await loadPeople(); return new View3D(office); }
   constructor(office) {
@@ -35,7 +35,7 @@ export class View3D {
     const r = this.r = new T.WebGLRenderer({ canvas: gl, antialias: true, alpha: true, powerPreference: "high-performance" });
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.NeutralToneMapping; r.setClearAlpha(0); r.info.autoReset = true;
     gl.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.lost = true; }); gl.addEventListener("webglcontextrestored", () => { this.lost = false; });
-    this.scene = new T.Scene(); const big = r.capabilities.maxTextureSize >= 8192; this.rig = lightRig(this.scene, r, big ? 4096 : 2048);
+    this.scene = new T.Scene(); const big = r.capabilities.maxTextureSize >= 8192; this.rig = lightRig(this.scene, r, big ? 4096 : 2048); this.beam = windowLight(this.scene);
     this.cam = new T.PerspectiveCamera(26, 1.6, .5, 160); this.v = { ...DEF }; this.g = { ...DEF }; try { Object.assign(this.g, JSON.parse(localStorage.getItem("po.cam3d") || "{}")); } catch {} this.v = { ...this.g };
     this.world = new T.Group(); this.wallG = new T.Group(); this.furn = new T.Group(); this.folk = new T.Group(); this.marks = new T.Group(); this.world.add(this.furn, this.wallG, this.folk, this.marks); this.scene.add(this.world);
     this.lamps = [...Array(LIGHTS)].map(() => { const l = new T.PointLight("#ffd9a0", 0, 7, 1.6); this.scene.add(l); return l; });
@@ -44,7 +44,7 @@ export class View3D {
   }
 
   // ---------- taking over / giving back ----------
-  enable() {
+  enable() { this.o.walkSpeed = 62; /* (px/s: an easy walk for people of this size; the flat office hurries more) */
     const o = this.o, me = this; if (this.on) return; this.on = true;
     this.wrap.insertBefore(this.gl, this.hud); document.body.classList.add("view-3d");
     Object.assign(o, {
@@ -53,7 +53,7 @@ export class View3D {
     });
     o.particles = []; o.hovered = null; o.fit(); this.last = performance.now();
   }
-  disable() {
+  disable() { this.o.walkSpeed = 0;
     const o = this.o; if (!this.on) return; this.on = false; this.endDrag();
     for (const k of ["view3d", "draw", "fit", "placeRoomLabels", "toLogical", "hitTest", "burst", "pick3d"]) delete o[k];
     this.gl.remove(); document.body.classList.remove("view-3d"); this.wrap.style.width = this.wrap.style.height = ""; for (const { el } of o.roomEls) el.style.display = ""; o.fit();
@@ -179,16 +179,13 @@ export class View3D {
       seen.add(e.id); let p = this.people.get(e.id); const lookKey = e.look && JSON.stringify(e.look) + e.color;
       if (!p) { p = { body: new Person(), yaw: YAW[e.dir] || 0 }; p.body.root.rotation.y = p.yaw; this.folk.add(p.body.root); this.people.set(e.id, p); }
       if (p.lookKey !== lookKey) { p.lookKey = lookKey; p.body.wear(e.look || { skin: "#f1c9a5", hair: "#3b2a20", hairStyle: "short", top: e.color, bottom: "#2f3548" }, e.color); p.M = bodyOf(p.body); }
-      const lv = o.lifeVis(e, t), walk = e.anim === "walk", want = YAW[e.dir] ?? 0; let d = ((want - p.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; p.yaw += still() ? d : d * (1 - Math.exp(-dt * (walk ? 11 : 8)));
-      const x = e.x / 32 + .5, z = e.y / 32 + .5, sp = e.spot && !e.path.length && e.tx === e.spot.tx && e.ty === e.spot.ty ? e.spot : null, kind = sp ? (sp.group === "sofa" ? "sofa" : sp.group === "stool" ? "stool" : sp.group === "meet" ? "meet" : "") : "desk";
+      const lv = o.lifeVis(e, t), sp = e.spot && !e.path.length && e.tx === e.spot.tx && e.ty === e.spot.ty ? e.spot : null, kind = sp ? (sp.group === "sofa" ? "sofa" : sp.group === "stool" ? "stool" : sp.group === "meet" ? "meet" : "") : "desk";
+      const go = p.body.move({ x: e.x / 32 + .5, z: e.y / 32 + .5, yaw: YAW[e.dir] ?? 0, anim: e.anim, t, dt, seed: e.seed, still: still() }), { x, z } = go; p.yaw = go.yaw; // (people.js: the body gets up, sets off, rounds corners and stops like a body)
       let near = false; if (kind === "meet") { const [vx, vy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[e.dir]; near = o.blocked.has(e.tx + vx + "," + (e.ty + vy)); }
-      p.lift = tween(p.lift || 0, -lv.lift / 32, dt, 30); p.body.root.position.set(x, p.lift, z + (kind === "sofa" && e.anim !== "walk" ? .06 : 0)); p.body.root.rotation.y = p.yaw;
+      p.lift = tween(p.lift || 0, -lv.lift / 32, dt, 30); p.body.root.position.set(x, p.lift, z + (p.sofa = tween(p.sofa || 0, kind === "sofa" && e.anim !== "walk" ? .06 : 0, dt, 6))); p.body.root.rotation.y = p.yaw;
       if (p.act !== e.act) { p.act = e.act; }
       const talk = lv.talk || (!!e.say && t <= e.say.until && !lv.laugh && (t - (p.sayT ??= t)) < 2200); if (!e.say) p.sayT = null;
-      const seated = SITS.test(e.anim); if (p.seated !== undefined && p.seated !== seated) p.rise = t; p.seated = seated;
-      const P = pose(p.M, { glasses: !!(e.look && e.look.glasses && e.look.glasses !== "none"), anim: e.anim, t, seed: e.seed, walk: e.walkDist / 32, seat: SEAT[kind || "desk"], seatKind: kind, near, sipT: e.sipping ? performance.now() - e.sipping : 1200, ...deskLifeOpts(e, t), talk, laugh: lv.laugh, lk: lv.lk, lt: lv.lt, col: e.color, still: still(), at: e.act?.t0, speaks: !!e.meet && e.status === "working" && !e.path.length, hand: !!e.meet && !!e.hand, sick: e.status === "sick", lift: p.lift });
-      const up = p.rise ? (t - p.rise) / 620 : 1; if (up < 1 && !still()) { const k = Math.sin(up * Math.PI); P.lean += .42 * k; P.headPitch -= .16 * k; P.fast = 9; } // getting up and sitting down: the weight goes forward first
-      const turn = Math.abs(d); if (!walk && !seated && turn > .25 && !still()) { const k = Math.min(1, turn) * .07, w = Math.sin(t / 70); P.footL[1] += Math.max(0, w) * k; P.footR[1] += Math.max(0, -w) * k; P.legRate = 26; P.headYaw += Math.max(-.6, Math.min(.6, d * .5)); } // small steps on the spot, the head first
+      const P = pose(p.M, { glasses: !!(e.look && e.look.glasses && e.look.glasses !== "none"), anim: e.anim, t, seed: e.seed, walk: e.walkDist / 32, seat: SEAT[kind || "desk"], seatKind: kind, near, sipT: e.sipping ? performance.now() - e.sipping : 1200, ...deskLifeOpts(e, t), talk, laugh: lv.laugh, lk: lv.lk, lt: lv.lt, col: e.color, still: still(), at: e.act?.t0, speaks: !!e.meet && e.status === "working" && !e.path.length, hand: !!e.meet && !!e.hand, sick: e.status === "sick", lift: p.lift, ...go.o });
       P.look = still() ? null : this.lookFor(e, p, t, lv); if (P.look && P.look.nice) { P.face.smile = Math.max(P.face.smile, .55); P.face.squint = Math.max(P.face.squint, .2); P.face.up += .18; P.face.down *= .3; P.face.press *= .3; }
       p.body.setDeep(isDeepFocus(e) && (e.look || {}).accessory !== "headphones"); p.body.apply(P, still() ? 1 : dt);
       const h = p.body.at("head", this._h ||= V(0, 0, 0)); p.head = this.project(h.x, h.y + .52, h.z); p.feet = this.project(x, 0, z); p.depth = h.distanceTo(this.cam.position); p.pos = [x, z]; p.eye = h.y + .12;
@@ -251,8 +248,11 @@ export class View3D {
 
   light(t) {
     const n = nightDarkness() / NIGHT_MAX, ev = this.o.evt; let p = 1; if (ev && ev.kind === "blackout") { const d = performance.now() - ev.t0, fl = !still() && d < 900 && Math.floor(d / 120) % 2 === 0; p = d < 4200 ? (fl ? .5 : 0) : clamp((d - 4200) / 800, 0, 1); }
-    if (n === this.night && p === this.power) return; this.night = n; this.power = p; const { sun, hemi } = this.rig, k = .22 + .78 * p, mix = (a, b) => a + (b - a) * n;
-    sun.intensity = mix(2.1, .62) * k; sun.color.set("#fff0dc").lerp(new T.Color("#9db4ff"), n * .85); hemi.intensity = mix(.35, .3) * k; hemi.color.set("#dfeaff").lerp(new T.Color("#7f93e0"), n); this.scene.environmentIntensity = mix(.52, .3) * k; glow.value = p * mix(1, 1.15);
+    const { sun, hemi, day, night } = this.rig, beam = this.beam, mode = this.shell.mode, h = Math.round((mode === "sky" ? 22 : mode === "pasture" ? 10.5 : poHour()) * 12) / 12, dark = h < 6 || h > 19.5, at = dark ? ((h + 4.5) % 24) / 10.5 : (h - 6) / 13.5;
+    if (n === this.night && p === this.power && h === this.hour) return; this.night = n; this.power = p; const k = .22 + .78 * p, mix = (a, b) => a + (b - a) * n, low = dark ? 0 : 1 - clamp(Math.sin(at * Math.PI) * 1.35, 0, 1);
+    if (h !== this.hour) { this.hour = h; beam.userData.aim(at); sun.position.x = 6 + 18 * at; } // the sun wanders from left to right; low in the morning and evening it is golden
+    sun.intensity = mix(2.1, .62) * k; sun.color.set("#fff1de").lerp(new T.Color("#ffd9ae"), low * .55).lerp(new T.Color("#9db4ff"), n * .85); hemi.intensity = mix(.35, .3) * k; hemi.color.set("#d6e4ff").lerp(new T.Color("#7f93e0"), n); this.scene.environment = n > .5 ? night : day; this.scene.environmentIntensity = mix(.52, .42) * k; glow.value = p * mix(1, 1.15);
+    beam.intensity = dark ? .55 : mix(5.2, .4) * clamp(Math.sin(at * Math.PI) * 5, 0, 1); beam.color.set(dark ? "#a9bdff" : "#ffe9c8").lerp(new T.Color("#ffb877"), low * .8); pane.value.set(dark ? "#7f97d8" : "#dcebff").lerp(new T.Color("#ffc48c"), low * .6).multiplyScalar(dark ? .8 : 3.8); for (const m of this.shell.panes) m.emissiveIntensity = dark ? .95 : 1.25;
     for (const l of this.lamps) l.intensity = l.userData.power * mix(1.1, 6.5) * p; this.scene.traverse((m) => { if (m.userData.powered) { m.material.emissiveIntensity = (m.userData.lum ??= m.material.emissiveIntensity) * p; } }); for (const d of this.desks.values()) d.obj.traverse((m) => { if (m.material?.emissiveMap === d.tex) m.material.emissiveIntensity = .95 * (.06 + .94 * p); });
   }
 
@@ -263,7 +263,12 @@ export class View3D {
     this.sync(); const v = this.v, g = this.g; for (const k in v) v[k] = still() ? g[k] : tween(v[k], g[k], dt, 11); this.place(this.cam, v, this.base / v.zoom); this.cam.updateMatrixWorld();
     const behind = this.cam.position.z < 1.9; this.shell.back.visible = this.wallG.visible = !behind; this.shell.front.visible = behind;
     this.light(t); const tt = still() ? 5000 : t; for (const f of this.shell.ticks) f(tt); for (const q of this.items.values()) for (const f of q.ticks) f(tt);
-    this.updateDesks(t); this.updatePeople(t, dt); this.updateMarks(t); this.updateEvent(t); this.updateConfetti(dt); this.r.shadowMap.autoUpdate = false; this.r.shadowMap.needsUpdate = (this.nth = (this.nth || 0) + 1) % 2 === 1 || still(); this.post.render(this.r, this.scene, this.cam); this.drawHud(t); this.labels(); this.pace(raw);
+    this.updateDesks(t); this.updatePeople(t, dt); this.updateMarks(t); this.updateEvent(t); this.updateConfetti(dt); this.castShadows(); this.post.render(this.r, this.scene, this.cam); this.drawHud(t); this.labels(); this.pace(raw);
+  }
+  /** Shadows cost as much as the picture itself: the sun's are drawn every other frame, those of the light from the windows in between. */
+  castShadows() {
+    const n = this.nth = (this.nth || 0) + 1, all = n < 3 || still(), sun = this.rig.sun.shadow, beam = this.beam.shadow; sun.autoUpdate = beam.autoUpdate = this.r.shadowMap.autoUpdate = false;
+    if (all || n % 2) sun.needsUpdate = true; if (this.beam.intensity > 0 && (all || n % 4 === 2)) beam.needsUpdate = true; this.r.shadowMap.needsUpdate = sun.needsUpdate || beam.needsUpdate;
   }
   /** Keeps it fluid on small graphics chips: no corner shade first, then fewer pixels, then a coarser shadow. */
   pace(raw) { if (raw <= 0 || raw > .25 || document.hidden || still()) return; this.avg = tween(this.avg || raw, raw, 1, .05); this.fr = (this.fr || 0) + 1; if (this.fr < 90) return; if (this.avg > .042) { this.fr = 0; this.level++; if (this.post.on) this.post.on = false; else if (this.dpr > 1) { this.dpr = Math.max(1, this.dpr - .5); this.resize(); } else if (this.level < 6) { const s = this.rig.sun.shadow; if (s.mapSize.x > 1024) { s.mapSize.multiplyScalar(.5); s.map?.dispose(); s.map = null; } else if (this.dpr > .75) { this.dpr = .75; this.resize(); } } } }

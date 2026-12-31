@@ -4,6 +4,11 @@ Jm = lambda n, s="m": B.joint(M[s], n)
 def by_uv(p, test, slot):
     """Picks faces by the place of their middle in the texture (u, v from the bottom left)."""
     k = [test(*p.vt[t].mean(0)) for _, t in p.faces]; p.slot = [SI[slot]] * len(p.faces); return p.keep(lambda i: k[i])
+def level(p, sex, h, wide=.24):
+    """A level hem at height h: what hangs lower goes, what crosses it ends there."""
+    low = lambda: (p.at(M[sex])[:, 1] < h) & (np.abs(p.at(M[sex])[:, 0]) < wide)
+    q = low(); p = p.keep(lambda i: not all(q[a] for a in p.faces[i][0])); v = p.at(M[sex]); q = (v[:, 1] < h) & (np.abs(v[:, 0]) < wide); a, b, d = p.scale[1]
+    p.off[q, 1] += (h - v[q, 1]) / .1 / (abs(M[sex][a, 1] - M[sex][b, 1]) * 10 / d); return p
 def dress(name, src, sex, rule=None, keep_low=None, slot=None, cut=None, faces=None, subdiv=0, tex=None, under=0, reach=.05, erode=2, extra=None, longer=0, **o):
     p = cloth(src)
     if rule: p = split(p, sex, rule)
@@ -26,11 +31,11 @@ waist = {s: Jm("spine-3", s)[1] for s in "mf"}
 dress("tshirt", "male_casualsuit06", "m", top, flat=("top",), ao=False)
 dress("tank", "toigo_camisole_top", "f", slot="top", faces=1500, longer=.13, flat=("top",))
 for s in "mf": dress("crop." + s, "male_casualsuit06" if s == "m" else "female_casualsuit02", s, lambda c: "top" if c["y1"] > .45 and c["n"] > 300 else None, cut=[((0, waist[s] + .03, 0), (0, -1, 0))], tex="tshirt" if s == "m" else None, flat=("top",), ao=False)
-dress("polo", "namuhekam_male_polo_shirt", "m", lambda c: "button" if c["n"] < 20 else None if c["y1"] < .2 else "top", cut=[((0, .135, 0), (0, -1, 0))], contrast=.5)
+dress("polo", "namuhekam_male_polo_shirt", "m", lambda c: "button" if c["n"] < 20 else None if c["y1"] < .2 else "top", cut=[((0, .175, 0), (0, -1, 0))], longer=.05, contrast=.5)
 def shirt_uv(u, v): return (u < .35 and v < .69) or (u > .7 and v < .8)
 p = by_uv(cloth("male_casualsuit01"), shirt_uv, "top"); _i = load(p.tex["diffuse"]); _L = [float(lum(_i[int(v % 1 * 1023) * _i.shape[0] // 1024, int(u % 1 * 1023) * _i.shape[1] // 1024][None])[0]) for u, v in (p.vt[t].mean(0) for _, t in p.faces)]; _v = p.at(M["m"]); _y = [_v[f].mean(0) for f, _ in p.faces]; p = p.keep(lambda i: _L[i] > .6 * np.median(_L) and (_y[i][1] > Jm("pelvis")[1] + .05 or abs(_y[i][0]) > .24)); p = rework(p, "m", longer=.075)   # (without the belt, worn loose)
 add("shirt.m", p, picture("shirt_m", p, contrast=.8), cov=cover(p, "m", .05), under=0)
-dress("shirt.f", "female_elegantsuit01", "f", top, flat=("top",), ao=False)
+dress("shirt.f", "female_elegantsuit01", "f", top, longer=.07, flat=("top",), ao=False)
 dress("sweater", "toigo_fisherman_sweater", "m", slot="top", contrast=1.2, bump=5)
 dress("dress", "toigo_shift_dress", "f", slot="top", faces=2600, contrast=.8, reach=.09)
 
@@ -84,7 +89,9 @@ def suit(c):
     if c["n"] > 3000: return "blazer"
     return "shirt" if c["n"] > 650 else "tie"
 for s, n in (("m", "toigo_male_suit_3"), ("f", "toigo_female_suit_2")):
-    P = split(cloth(n), s, suit); t = picture("suit_" + s, P, 1024, contrast=.8, flat=("tie",)); up = split(cloth(n), s, lambda c: None if suit(c) == "bottom" else suit(c)); up = rework(up, s, faces=3600); add("suit." + s, up, t, sex=s, cov=cover(up, s, .06), under=0)
+    P = split(cloth(n), s, suit); t = picture("suit_" + s, P, 1024, contrast=.8, flat=("tie",)); up = split(cloth(n), s, lambda c: None if suit(c) == "bottom" else suit(c)); up = rework(up, s, faces=3600); _y = up.at(M[s])[:, 1]; _k = np.clip((Jm("spine-3", s)[1] - .02 - _y) / .16, 0, 1); up.off[:, [0, 2]] *= (1 - (.75 if s == "f" else .35) * _k)[:, None];   # (the skirts of the jacket fall straight)
+    up = level(up, s, Jm("l-upper-leg", s)[1] - .075)   # just below the seat
+    add("suit." + s, up, t, sex=s, cov=cover(up, s, .06), under=0)
     dn = split(cloth(n), s, lambda c: "bottom" if suit(c) == "bottom" else None); dn = rework(dn, s, faces=1100); add("trousers." + s, dn, t, sex=s, cov=cover(dn, s, .06), under=0)
 
 # ---------- bottoms ----------
@@ -94,7 +101,7 @@ dress("joggers", "toigo_harem_pants", "m", slot="bottom", faces=2200, flat=("bot
 knee, thigh = Jm("l-knee")[1], Jm("l-upper-leg")[1]
 dress("bermuda", "toigo_wool_pants", "m", slot="bottom", cut=[((0, knee + .03, 0), (0, -1, 0))], contrast=.8, reach=.06)
 dress("shorts", "toigo_wool_pants", "m", slot="bottom", cut=[((0, thigh * .46 + knee * .54, 0), (0, -1, 0))], tex="bermuda", reach=.06)
-dress("skirt", "female_elegantsuit01", "f", low, flat=("bottom",), ao=False, reach=.09)
+dress("skirt", "female_elegantsuit01", "f", low, extra=lambda p: level(p, "f", np.sort(p.at(M["f"])[:, 1])[:40].max() + .012, 1), flat=("bottom",), ao=False, reach=.09)
 dress("longskirt", "toigo_long_full_skirt", "f", slot="bottom", faces=1500, flat=("bottom",), reach=.09)
 
 # ---------- shoes ----------
@@ -107,6 +114,7 @@ def soled(p, sole):
     return p
 for nm, src, sole, fl in (("dark", "shoes04", [(0, .7, .84, 1)], {}), ("loafers", "shoes01", [(0, .7, .84, 1)], {}), ("sneakers", "shoes06", [(.2, .75, 1, 1)], {}), ("hightops", "shoes02", [(.2, .75, 1, 1)], {})):
     dress(nm, src, "m", shoe, keep_low=Jm("l-ankle")[1] + .02 if nm == "hightops" else None, extra=lambda p, k=sole: soled(p, k), cut=[((0, Jm("l-ankle")[1] + .045, 0), (0, 1, 0))] if nm == "hightops" else None, size=1024, contrast=.55 if nm == "hightops" else .9, reach=.05, erode=1, under=2)
+dress("dark.f", "toigo_flats", "f", slot="shoe", faces=1500, size=512, contrast=.8, reach=.05, erode=1, under=2)
 dress("boots", "toigo_ankle_boots_male", "m", slot="shoe", faces=1500, contrast=1, reach=.05, erode=1, under=2)
 dress("heels", "toigo_stiletto_booties", "f", slot="shoe", faces=3000, contrast=.8, reach=.05, erode=1, under=2)
 
@@ -119,13 +127,9 @@ def strands(name, src, size=1024, mat="hair", slot="hair", sex="m", faces=None, 
     if rule: p = split(p, sex, rule)
     else: p.slot = [SI[slot]] * len(p.faces)
     if faces: p = rework(p, sex, faces=faces)
-    if name == "spiky": _v = p.at(M[sex]); p = p.keep(lambda i: max(np.linalg.norm(_v[p.faces[i][0][k]] - _v[p.faces[i][0][k - 1]]) for k in range(len(p.faces[i][0]))) < .07)
     t = picture(name, p, size, contrast=contrast, ao=False, alpha=True) if ONLY != "x" else name
     add(name, p, t, mat=mat, sex=sex, **o)
-strands("short", "short02"); strands("curly", "short01"); strands("side", "short04"); strands("spiky", "cortu_short_messy_hair", 512, rule=lambda c: "hair" if c["y0"] > Jm("l-eye")[1] - .05 else None)
-strands("long", "long01"); strands("bob", "toigo_blunt_bob"); strands("pony", "ponytail01"); strands("braid", "braid01"); strands("bun", "rehmanpolanski_hair_bun_brown", rule=lambda c: "metal" if c["col"][0] > .5 and c["n"] > 900 else "hair")
 strands("longbeard", "rehmanpolanski_beard_viking", 512, slot="beard", face=True)
-for k, src in dict(m0="eyebrow001", m1="eyebrow012", m2="eyebrow008", m3="eyebrow001", f0="eyebrow005", f1="eyebrow010", f2="eyebrow004", f3="eyebrow001").items(): strands("brow." + k, src, 512, "brow", "brow", face=True)
 strands("lash.m", "eyelashes01", 512, "brow", "topDark", face=True); strands("lash.f", "eyelashes02", 512, "brow", "topDark", face=True)
 E_ = cloth("high-poly"); eg = split(cloth("high-poly"), "m", lambda c: "keep" if c["n"] == 265 else None); add("eyes", eg, "eye", mat="eye", face=True, bone="head"); texs["eye"] = dict(n=False)
 co = split(cloth("high-poly"), "m", lambda c: "lens" if c["n"] == 245 else None); add("cornea", co, None, mat="cornea", face=True, bone="head")
@@ -159,12 +163,15 @@ for s in "lr": pass
 SC = scalp(); Vm = M["m"]; _u, _l = [M["m"][_c(_fu(k + "Left") + _fu(k + "Right"))] for k in ("mouthUpperUp", "mouthLowerDown")]; mouth = (_u.mean(0) + _l.mean(0)) / 2; print("mouth", mouth, "upper", _u.mean(0), "lower", _l.mean(0), "joint", Jm("mouth"), "eye", Jm("l-eye")); eye = Jm("l-eye"); hd = Jm("head")
 earv = np.zeros(NV, bool)
 gx = np.abs(Vm[:, 0]); headv = W[:, BONES.index("head")] > .6
-# ears stick out of the side of the head: behind the cheek, wider than the skull there
-earv = headv & (gx > .066) & (Vm[:, 1] < eye[1] + .035) & (Vm[:, 1] > eye[1] - .055) & (Vm[:, 2] < eye[2] - .05) & (Vm[:, 2] > eye[2] - .125)
+# the ears are what moves whole when the ears are moved
+_e = sum(np.abs(B.target(f"ears/{q}-ear-trans-backward")).max(1) for q in "lr"); earv = headv & (_e > _e.max() * .96)
 SC = np.where(earv, 0, SC); SCs = np.clip(spread(SC, 2) * 1.5 - .25, 0, 1); SCs[earv] = 0
+_s = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1); SCs = SCs * (1 - _s(Vm[:, 2], eye[2] - .055, eye[2] - .040) * (1 - _s(Vm[:, 1], eye[1] + .052 + 5 * gx ** 2, eye[1] + .068 + 5 * gx ** 2)) * _s(-gx, -.068, -.060))   # the hairline on the forehead
+SCs = np.maximum(SCs, headv * ~earv * _s(-Vm[:, 2], -eye[2] + .046, -eye[2] + .054) * _s(Vm[:, 1], eye[1] - .026, eye[1] - .016) * np.where(Vm[:, 2] < eye[2] - .078, _s(Vm[:, 1], eye[1] - .004, eye[1] + .004), 1)); SCs[earv] = 0   # above and in front of the ears
 fur("buzz", SCs, "m", "hair")
 yy = Vm[:, 1]; bald = SCs * np.clip((eye[1] + .068 - yy) / .02, 0, 1); bald = bald * np.clip((eye[2] - .034 - Vm[:, 2]) / .014, 0, 1); fur("balding", bald, "m", "hair")
 fur("mohawk", SCs * np.clip((.026 - gx) / .008, 0, 1), "m", "hair")
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hair.py")).read())
 dy = yy - mouth[1]; dz = Vm[:, 2] - mouth[2]; sm = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1)
 lip = np.exp(-((gx / .027) ** 4 + ((dy) / .0085) ** 4)); front = headv & (Vm[:, 2] > eye[2] - .085) & ~earv
 cheek_line = .002 + np.clip((gx - .024) / .042, 0, 1) ** 1.8 * .046
@@ -277,58 +284,9 @@ def F_(**k):
         else: d[n] = w
     return sum(B.target(n) * w for n, w in d.items())
 fu = lambda *n: sum(B.target(os.path.join(os.path.abspath(SRC), "faceunits01/targets/faceunits", k + ".target")) for k in n)
-# everybody: rested eyes, soft corners of the mouth, a finer nose; then what makes the eight faces different
-FACE_M = F_(head__head_age_decr=.25, eyes__eye_scale_incr=.42, eyes__eye_bag_decr=.4, eyes__eye_height2_incr=.15, mouth__mouth_angles_up=.45, mouth__mouth_lowerlip_volume_incr=.15, nose__nose_volume_decr=.3, nose__nose_scale_horiz_decr=.2, nose__nose_point_width_decr=.2,
-            cheek__cheek_bones_incr=.35, chin__chin_width_decr=.12, eyebrows__eyebrows_trans_up=.1) + .42 * fu("browInnerUp") + .10 * fu("mouthSmileLeft", "mouthSmileRight")
-FACE_F = F_(head__head_age_decr=.4, head__head_oval=.2, eyes__eye_bag_decr=.6, eyes__eye_height2_incr=.2, eyes__eye_corner2_up=.35, mouth__mouth_angles_up=.3, mouth__mouth_cupidsbow_incr=.2, mouth__mouth_upperlip_volume_incr=.2, mouth__mouth_lowerlip_volume_incr=.25,
-            nose__nose_volume_decr=.4, nose__nose_point_up=.25, nose__nose_width2_decr=.2, nose__nose_curve_concave=.2, nose__nose_hump_decr=.2, cheek__cheek_bones_incr=.2, chin__chin_width_decr=.15, chin__chin_bones_decr=.2, eyebrows__eyebrows_trans_up=.1) + .3 * fu("browInnerUp") + .08 * fu("mouthSmileLeft", "mouthSmileRight")
-def sculpt(d, eyes=1., tall=1., jaw=1., chin=1., nose=1., lips=1., short=1., neck=1., wide=0., brow=1., cheeks=1.):
-    """What the ready-made shapes cannot do: the head modelled by hand, in soft strokes. Takes and returns offsets from the woman's body; every number is a strength."""
-    v = M["f"] + d; v0 = v.copy(); J = lambda n: B.joint(v, n); e = J("l-eye"); X, Y, Z = (v[:, k].copy() for k in range(3)); ax = np.abs(X); sg = np.sign(X); S = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
-    hw = W[:, BONES.index("head")] + W[:, BONES.index("neck")]; hw = np.clip(hw, 0, 1)
-    lip = v[LIPS].mean(0); ch = headv & (ax < .012) & (Z > lip[2] - .045); cy = Y[ch].min(); fr = headv & (ax < .004); nz = fr & (Y < e[1] - .015) & (Y > lip[1] + .012); tip = v[np.where(nz)[0][np.argmax(Z[nz])]]
-    front = S(Z, e[2] - .085, e[2] - .02)
-    # the oval: from the cheekbones down the face narrows to a small chin
-    t = S(-Y, -(e[1] + .012), -(lip[1] - .018)); c = S(-Y, -(lip[1] - .004), -cy); below = S(-Y, -(cy + .012), -(cy - .03)) * (1 - S(Z, lip[2] - .06, lip[2] - .035)); k = 1 - (.085 * jaw * t + .035 * chin * c) * (1 - .75 * below) * S(Z, e[2] - .135, e[2] - .07)
-    v[:, 0] = np.where(headv, X * k, X); X = v[:, 0].copy()
-    # a shorter lower face
-    dy = .045 * short * (e[1] - .02 - cy); v[:, 1] += hw * headv * dy * S(-Y, -(e[1] - .02), -(cy + .002)) * S(Z, e[2] - .14, e[2] - .06)
-    # brow ridge back, forehead round
-    r = np.exp(-((Y - (e[1] + .020)) / .013) ** 2) * S(Z, e[2] - .03, e[2]) * headv; v[:, 2] -= r * .0020 * brow; f = np.exp(-((Y - (e[1] + .056)) / .022) ** 2 - (ax / .045) ** 2) * front * headv; v[:, 2] += f * .0022
-    # cheeks: apples high up
-    g = np.exp(-((ax - .040) / .014) ** 2 - ((Y - (e[1] - .030)) / .013) ** 2) * front * headv; v[:, 2] += g * .0014 * cheeks; v[:, 0] += sg * g * .0002 * cheeks
-    # nose: slim, small, a little back
-    X, Y, Z = (v[:, q].copy() for q in range(3)); n = np.exp(-(np.maximum(ax - .013, 0) / .007) ** 2) * S(Y, tip[1] - .016, tip[1] - .008) * (1 - S(Y, e[1] - .004, e[1] + .012)) * S(Z, e[2] - .012, e[2] + .004) * headv
-    v[:, 0] = X * (1 - .12 * nose * n); base = e[2] + .006; v[:, 2] = np.where(Z > base, base + (Z - base) * (1 - .08 * nose * n), Z)
-    # lips: full, a soft pout, not wide
-    lip2 = v[LIPS].mean(0); X, Y, Z = (v[:, q].copy() for q in range(3)); q = np.exp(-(np.abs(X) / .027) ** 4 - (np.abs(Y - lip2[1]) / .0125) ** 4) * S(Z, lip2[2] - .03, lip2[2] - .014) * headv
-    v[:, 1] = Y + (Y - lip2[1]) * .17 * lips * q; v[:, 0] = X * (1 - .05 * q * (1 - wide) + .06 * wide * q); v[:, 2] = Z + q * (.0011 * lips) * np.exp(-(np.abs(X) / .017) ** 2)
-    # eyes: large, ball and lids together
-    for s in (1, -1):
-        ec = np.array([s * abs(e[0]), e[1], e[2]]); w = v - ec; w[:, 2] *= .6; dd = np.linalg.norm(w, axis=1); a = (1 - S(dd, .0145, .036)) * headv; u = v - ec; v[:, 0] += u[:, 0] * .085 * eyes * a; v[:, 1] += u[:, 1] * .115 * eyes * tall * a; v[:, 2] += (u[:, 2] * .085 * eyes - .0006 * eyes) * a
-    # a slender neck
-    ny = J("neck"); X, Y, Z = (v[:, k].copy() for k in range(3)); t = S(Y, ny[1] - .045, ny[1] + .025) * (1 - S(Y, cy + .012, cy + .06) * S(Z, ny[2] + .00, ny[2] + .05)) * (1 - S(Y, e[1] - .06, e[1] - .02)) * hw; zc = J("neck")[2]; v[:, 0] = X * (1 - .09 * neck * t); v[:, 2] = Z - (Z - zc) * .05 * neck * t
-    return v - M["f"]
-FACES_M = [
-    F_(head__head_oval=.4),
-    F_(head__head_square=.4, chin__chin_width_incr=.25, chin__chin_prominent_incr=.25, chin__chin_cleft_incr=.4, eyebrows__eyebrows_trans_down=.25),
-    F_(head__head_round=.4, cheek__cheek_volume_incr=.25, nose__nose_point_up=.35, eyes__eye_scale_incr=.15),
-    F_(head__head_triangular=.25, cheek__cheek_bones_incr=.35, nose__nose_hump_incr=.3, eyes__eye_corner2_up=.35),
-    F_(head__head_rectangular=.4, head__head_scale_vert_incr=.12, nose__nose_scale_depth_incr=.25, cheek__cheek_inner_decr=.3),
-    F_(head__head_diamond=.4, mouth__mouth_lowerlip_volume_incr=.3, mouth__mouth_upperlip_volume_incr=.35, nose__nose_width1_incr=.15),
-    F_(head__head_invertedtriangular=.4, eyes__eye_corner2_down=.2, forehead__forehead_scale_vert_incr=.15, mouth__mouth_cupidsbow_incr=.35),
-    F_(head__head_fat_incr=.3, chin__chin_width_incr=.15, nose__nose_volume_incr=.3, mouth__mouth_scale_horiz_incr=.25, eyebrows__eyebrows_angle_up=.2),
-]
-FACES_F = [sculpt(FACE_F + d, **o) for d, o in [
-    (F_(head__head_oval=.4), dict()),
-    (F_(eyebrows__eyebrows_angle_up=.3, eyes__eye_corner2_up=.35), dict(cheeks=1.5, jaw=.8, chin=1.1, wide=.8, lips=1.15, tall=.85)),
-    (F_(head__head_round=.35, nose__nose_point_up=.3), dict(eyes=1.25, short=1.35, jaw=.8, nose=1.15, cheeks=1.3)),
-    (F_(head__head_invertedtriangular=.35, eyes__eye_corner2_up=.5), dict(jaw=1.25, chin=1.25, tall=.9, nose=1.1)),
-    (F_(nose__nose_scale_vert_incr=.15, mouth__mouth_cupidsbow_incr=.4), dict(short=.55, jaw=1.1, eyes=.9, cheeks=1.2)),
-    (F_(mouth__mouth_upperlip_volume_incr=.35, mouth__mouth_lowerlip_volume_incr=.35, nose__nose_width1_incr=.1), dict(lips=1.35, eyes=1.1, wide=.4, nose=.85)),
-    (F_(chin__chin_triangle=.35, mouth__mouth_dimples_in=.6, eyes__eye_corner2_down=.2), dict(eyes=1.2, short=1.1, lips=.85)),
-    (F_(head__head_fat_incr=.18, eyes__eye_height3_incr=.2), dict(jaw=.7, chin=.8, wide=.9, cheeks=1.4, lips=1.1, short=.9)),
-]]
+# what a portrait from the front cannot tell: depth. The rest of a face comes from faces.py
+FACE_D_M = F_(eyes__eye_bag_decr=.4, cheek__cheek_bones_incr=.2, nose__nose_volume_decr=.2)
+FACE_D_F = F_(head__head_age_decr=.3, eyes__eye_bag_decr=.6, nose__nose_volume_decr=.35, nose__nose_curve_concave=.15, nose__nose_hump_decr=.2, cheek__cheek_bones_incr=.15, chin__chin_bones_decr=.15)
 UNITS = dict(blink=fu("eyeBlinkLeft", "eyeBlinkRight"), jaw=fu("jawOpen"), smile=fu("mouthSmileLeft", "mouthSmileRight") + .5 * fu("cheekSquintLeft", "cheekSquintRight"), sad=fu("mouthFrownLeft", "mouthFrownRight"), up=fu("browInnerUp", "browOuterUpLeft", "browOuterUpRight"), down=fu("browDownLeft", "browDownRight"), squint=fu("eyeSquintLeft", "eyeSquintRight"), oo=fu("mouthPucker"),
     wide=fu("eyeWideLeft", "eyeWideRight"), press=fu("mouthPressLeft", "mouthPressRight") + .5 * fu("mouthRollLower", "mouthRollUpper"), ee=fu("mouthStretchLeft", "mouthStretchRight") * .7 + fu("mouthUpperUpLeft", "mouthUpperUpRight") * .4, fun=fu("mouthFunnel"), smirk=fu("mouthSmileLeft", "mouthDimpleLeft"),
     inner=fu("browInnerUp"), browL=fu("browOuterUpLeft"), browR=fu("browOuterUpRight"), lidd=fu("eyeLookDownLeft", "eyeLookDownRight"), sneer=fu("noseSneerLeft", "noseSneerRight"), puff=fu("cheekPuff"), shut=fu("mouthClose"), low=fu("mouthLowerDownLeft", "mouthLowerDownRight"))
@@ -338,7 +296,8 @@ if ONLY != "notex":
     from mathutils import noise as _n
     fidx = [i for i, g in enumerate(B.group) if g == "body"]; scalpv = np.clip(spread(SC, 3) * 2.4, 0, 1); 
     def patch(test): return raster(B.vt, [B.faces[i][1] for i in fidx], [1 if test(B.faces[i][0]) else 0 for i in fidx], 2048) == 1
-    hairm = blur(patch(lambda f: max(scalpv[f]) > .3).astype(np.float32)[..., None], 14); hairm = np.clip(hairm * 2.5, 0, 1)
+    _sv = np.clip(spread(np.maximum(SC, SCs), 9) * 2.2 - .12, 0, 1); _r = raster(B.vt, [B.faces[i][1] for i in fidx], [int(round(100 * float(np.mean(_sv[B.faces[i][0]])))) for i in fidx], 2048)
+    hairm = np.clip(blur(np.where((_r > 0) & (_r <= 100), _r, 0).astype(np.float32)[..., None] / 100, 10), 0, 1)   # (fades over the mesh, so the seams of the picture do not show)
     ch = Jm("breast" if "joint-breast" in B.groups else "spine-1"); 
     chest = patch(lambda f: max(Vm[f, 1]) < Jm("neck")[1] - .08 and min(Vm[f, 1]) > Jm("spine-3")[1] and max(np.abs(Vm[f, 0])) < .19); groin = patch(lambda f: max(Vm[f, 1]) < Jm("pelvis")[1] + .05 and min(Vm[f, 1]) > Jm("l-upper-leg")[1] - .14 and max(np.abs(Vm[f, 0])) < .17)
     plain = np.maximum(hairm, blur((chest | groin).astype(np.float32)[..., None], 14))

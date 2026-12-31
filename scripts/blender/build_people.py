@@ -24,21 +24,28 @@ rng = np.random.default_rng(5)
 # ---------- shapes ----------
 BODIES = dict(slim=(.42, .2), normal=(.55, .45), muscular=(.98, .58), heavy=(.45, .98))
 SHAPE = {}
+# ordinary people rather than swimmers: narrower, sloping shoulders, slimmer arms
+def trim(**k): return sum(B.target(n.replace("__", "/").replace("_", "-")) * w for n, w in k.items())
+TRIM = dict(m=trim(torso__measure_shoulder_dist_decr=.45, torso__torso_vshape_decr=.35, torso__torso_muscle_dorsi_decr=.4, arms__measure_upperarm_circ_decr=.45, arms__l_upperarm_shoulder_muscle_decr=.5, arms__r_upperarm_shoulder_muscle_decr=.5),
+            f=trim(torso__measure_shoulder_dist_decr=.75, torso__torso_vshape_decr=.3, torso__torso_muscle_dorsi_decr=.4, torso__measure_waist_circ_decr=.25, arms__measure_upperarm_circ_decr=.7, arms__l_upperarm_shoulder_muscle_decr=.6, arms__r_upperarm_shoulder_muscle_decr=.6, arms__l_lowerarm_fat_decr=.4, arms__r_lowerarm_fat_decr=.4, hands__measure_wrist_circ_decr=.3))
 for sex in "mf":
     for k, (mu, wt) in BODIES.items():
-        SHAPE[sex, k] = B.macro(sex, mu if sex == "m" else mu * .85, wt, ideal=.85, height=.55 if sex == "m" else .52, cup=.5 if k != "heavy" else .62, firm=.75)
+        SHAPE[sex, k] = B.macro(sex, mu if sex == "m" else mu * .85, wt, ideal=.62, height=.55 if sex == "m" else .52, cup=.5 if k != "heavy" else .62, firm=.75) + TRIM[sex] * (.35 if k == "muscular" else 1)
 M = {s: SHAPE[s, "normal"] for s in "mf"}
+if os.environ.get("DUMP"): [np.save(os.environ["DUMP"] + f"/v_{s}.npy", M[s]) for s in "mf"]    # (for measuring the landmarks of the bare head, see faces.py)
 
-BONES = ["hips", "spine", "chest", "neck", "head", "clavL", "armL", "foreL", "twistL", "handL", "fingL", "tipL", "thumbL", "clavR", "armR", "foreR", "twistR", "handR", "fingR", "tipR", "thumbR",
+# a hand: f = from the knuckle, g = from the middle joint, 1..4 = index .. little finger; th = the ball of the thumb, tp = the thumb itself
+HAND = ["f1", "g1", "f2", "g2", "f3", "g3", "f4", "g4", "th", "tp"]
+BONES = ["hips", "spine", "chest", "neck", "head", "clavL", "armL", "foreL", "twistL", "handL", *(k + "L" for k in HAND), "clavR", "armR", "foreR", "twistR", "handR", *(k + "R" for k in HAND),
          "thighL", "shinL", "footL", "toeL", "thighR", "shinR", "footR", "toeR"]
 PARENT = dict(spine="hips", chest="spine", neck="chest", head="neck")
 for s in "LR":
-    PARENT.update({"clav" + s: "chest", "arm" + s: "clav" + s, "fore" + s: "arm" + s, "twist" + s: "fore" + s, "hand" + s: "twist" + s, "fing" + s: "hand" + s, "tip" + s: "fing" + s, "thumb" + s: "hand" + s,
+    PARENT.update({"clav" + s: "chest", "arm" + s: "clav" + s, "fore" + s: "arm" + s, "twist" + s: "fore" + s, "hand" + s: "twist" + s, "th" + s: "hand" + s, "tp" + s: "th" + s, **{f"f{i}{s}": "hand" + s for i in range(1, 5)}, **{f"g{i}{s}": f"f{i}{s}" for i in range(1, 5)},
                    "thigh" + s: "hips", "shin" + s: "thigh" + s, "foot" + s: "shin" + s, "toe" + s: "foot" + s})
 # where a bone starts: the middle of these joint cubes of the base mesh ("l" is swapped for the right side)
 JOINTS = dict(hips=["pelvis"], spine=["spine-4"], chest=["spine-2"], neck=["neck"], head=["head"], clav=["l-clavicle"], arm=["l-shoulder"], fore=["l-elbow"], twist=["l-elbow", "l-hand"], hand=["l-hand"],
-              fing=[f"l-finger-{i}-1" for i in (2, 3, 4, 5)], tip=[f"l-finger-{i}-2" for i in (2, 3, 4, 5)], thumb=["l-finger-1-2"], thigh=["l-upper-leg"], shin=["l-knee"], foot=["l-ankle"], toe=["l-toe-2-1", "l-toe-3-1"],
-              mouth=["mouth"], lid=["l-eye"], fingend=["l-finger-3-4"], index=["l-finger-2-1"], pinky=["l-finger-5-1"], crown=["head-2"])
+              fing=[f"l-finger-{i}-1" for i in (2, 3, 4, 5)], th=["l-finger-1-1"], tp=["l-finger-1-2"], et=["l-finger-1-4"], **{k + str(i): [f"l-finger-{i + 1}-{j}"] for i in range(1, 5) for k, j in (("f", 1), ("g", 2), ("e", 4))}, thigh=["l-upper-leg"], shin=["l-knee"], foot=["l-ankle"], toe=["l-toe-2-1", "l-toe-3-1"],
+              mouth=["mouth"], lid=["l-eye"], crown=["head-2"])
 _fu = lambda k: np.abs(B.target(os.path.join(os.path.abspath(SRC), "faceunits01/targets/faceunits", k + ".target"))).max(1)
 _c = lambda d: [int(i) for i in np.where((d > d[:NBODY].max() * .8) & (np.arange(NV) < NBODY) & (np.abs(M["m"][:, 0]) < .03))[0]]
 LIPS = _c(_fu("mouthUpperUpLeft") + _fu("mouthUpperUpRight")) + _c(_fu("mouthLowerDownLeft") + _fu("mouthLowerDownRight"))   # the joint cube of the mouth sits too high
@@ -60,9 +67,9 @@ def bone_of(n):
     if n.startswith("upperarm"): return "arm" + s
     if n == "lowerarm01": return "fore" + s
     if n == "lowerarm02": return "twist" + s
-    if n.startswith("wrist") or n.startswith("metacarpal") or n == "finger1-1": return "hand" + s
-    if n.startswith("finger1"): return "thumb" + s
-    if n.startswith("finger"): return ("fing" if n.endswith("-1") else "tip") + s
+    if n.startswith("wrist") or n.startswith("metacarpal"): return "hand" + s
+    if n.startswith("finger1"): return ("th" if n.endswith("-1") else "tp") + s
+    if n.startswith("finger"): return ("f" if n.endswith("-1") else "g") + str(int(n[6]) - 1) + s
     if n.startswith("upperleg"): return "thigh" + s
     if n.startswith("lowerleg"): return "shin" + s
     if n == "foot": return "foot" + s
@@ -75,6 +82,9 @@ for n, lst in B.weights.items():
 lost = W.sum(1) < 1e-4
 W[lost, BONES.index("head")] = 1
 W /= W.sum(1, keepdims=True)
+# the top of the shoulder stays with the collar bone: a lowered arm would push it up into a hump
+for s_, S_ in (("l-", "L"), ("r-", "R")):
+    q = (M["f"] - B.joint(M["f"], s_ + "shoulder")) * [1 if S_ == "L" else -1, 1, 1]; t = np.clip((q[:, 1] + .015) / .05, 0, 1) * np.clip(1.25 - q[:, 0] / .07, 0, 1) * .8; a_, c_ = BONES.index("arm" + S_), BONES.index("clav" + S_); mv = W[:, a_] * np.clip(t, 0, 1); W[:, a_] -= mv; W[:, c_] += mv
 # helpers without weights (skirt, tights, hair ...) take those of the nearest skin
 hw = np.where(lost)[0]
 skin_faces = [f for (f, _), g in zip(B.faces, B.group) if g == "body"]
@@ -190,16 +200,22 @@ def rework(p, sex, cut=None, faces=None, subdiv=0, longer=0):
         for lp, q in zip(bf.loops, t): lp[uv].uv = p.vt[q]
     for co, no in cut or []:
         bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no, clear_outer=True)
+    if cut: bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
     if longer:   # lets the lowest seam down
         ed = [e for e in bm.edges if e.is_boundary]; y = min(q.co.y for e in ed for q in e.verts if abs(q.co.x) < .12 and abs(e.verts[0].co.x) < .24); ed = [e for e in ed if all(q.co.y < y + .07 and abs(q.co.x) < .24 for q in e.verts)]
-        big = max(bm.faces, key=lambda f: f.calc_area() if abs(f.calc_center_median().x) < .2 else 0); plain = sum((lp[uv].uv for lp in big.loops), Vector((0, 0))) / len(big.loops)
+        bm.verts.index_update(); hem = {lp.vert: lp[uv].uv.copy() for e in ed for q in e.verts for lp in q.link_loops}
+        if "diffuse" in p.tex:   # folds in the picture would run down as streaks: then one plain spot for all of it
+            _im = load(p.tex["diffuse"]); at_ = lambda q: float(lum(_im[int(q[1] % 1 * (_im.shape[0] - 1)), int(q[0] % 1 * (_im.shape[1] - 1))][None])[0]); hs = [at_(q) for q in hem.values()]
+            if np.std(hs) > .03 * np.mean(hs) + .01: us = [sum((lp[uv].uv for lp in f.loops), Vector((0, 0))) / len(f.loops) for f in bm.faces]; ls = np.array([at_(q) for q in us]); hem = dict.fromkeys(hem, us[int(np.argsort(ls)[int(len(ls) * .55)])])
+        end = y - longer + .012   # (a level hem, however uneven the seam was)
         for k in range(3):
             r = bmesh.ops.extrude_edge_only(bm, edges=ed); nv = [q for q in r["geom"] if isinstance(q, bmesh.types.BMVert)]
-            for q in nv: h = math.hypot(q.co.x, q.co.z); q.co.y -= longer / 3; q.co.x *= 1 + .006 / h; q.co.z *= 1 + .006 / h
+            for q in nv: hem[q] = next(hem[o] for o in (e.other_vert(q) for e in q.link_edges) if o in hem and o not in nv)
+            for q in nv: h = math.hypot(q.co.x, q.co.z); q.co.y += (end - q.co.y) / (3 - k); q.co.x *= 1 + .006 / h; q.co.z *= 1 + .006 / h
             for f in r["geom"]:
                 if isinstance(f, bmesh.types.BMFace):
                     f[sl] = p.slot[0]; f.smooth = True
-                    for lp in f.loops: lp[uv].uv = plain
+                    for lp in f.loops: lp[uv].uv = hem[lp.vert]
             ed = [e for e in r["geom"] if isinstance(e, bmesh.types.BMEdge)]
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(me); bm.free()
@@ -279,6 +295,7 @@ def add(name, p, tex=None, mat="cloth", sex="m", cov=None, delete=None, face=Fal
     parts.append(dict(name=name, p=p, tex=tex, mat=mat, hide=hide, near=near, face=face, shell=shell, **o)); print(f"piece {name:16s} v{len(p.idx):6d} f{len(p.faces):6d} hides {int(hide.sum()):6d} tex {tex}")
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "wardrobe.py")).read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "faces.py")).read())
 
 # ---------- writing ----------
 blobs, at = [], 0
@@ -308,11 +325,12 @@ for k, names in JOINTS.items():
 for (s, k), v in SHAPE.items(): head["shapes"][s + ":" + k] = blob("i16", np.round(v * Q))
 for s in "mf":
     G = "male" if s == "m" else "female"
-    for r in ("african", "asian"): head["race"][s + ":" + r] = sparse(B.target(f"macrodetails/{r}-{G}-young") - B.target(f"macrodetails/caucasian-{G}-young"), 1e-4)
-    head["race"][s + ":old"] = sparse((B.macro(s, .55, .45, old=1, ideal=.85, height=.55 if s == "m" else .52, firm=.75) - B.macro(s, .55, .45, ideal=.85, height=.55 if s == "m" else .52, firm=.75)) * (np.arange(NV) >= 0)[:, None], 1e-4)
-for sx, base, fs in (("m", FACE_M, FACES_M), ("f", 0, FACES_F)):
-    for i, f in enumerate(fs): head["faces"][sx + str(i)] = sparse(base + f)
-for k, d in UNITS.items(): head["units"][k] = sparse(d)
+    for r in ("african",): head["race"][s + ":" + r] = sparse((B.target(f"macrodetails/{r}-{G}-young") - B.target(f"macrodetails/caucasian-{G}-young")) * np.clip(1 - hd_ - nk_, 0, 1)[:, None], 1e-4)
+    head["race"][s + ":old"] = sparse((B.macro(s, .55, .45, old=1, ideal=.62, height=.55 if s == "m" else .52, firm=.75) - B.macro(s, .55, .45, ideal=.62, height=.55 if s == "m" else .52, firm=.75)) * (np.arange(NV) >= 0)[:, None], 1e-4)
+for (sx, i), f in FITS.items(): head["faces"][sx + str(i)] = sparse(f)
+NECK = {s: np.where(M[s][:, 1] < M[s][LIPS].mean(0)[1] - .052, np.clip(spread(SEEN[s] == 1, 5) * 2 - 1, 0, 1), 1) for s in "mf"}   # below the chin the picture fades out softly
+head["front"] = {s: dict(at=FACE_AT[s], side=SIDE, seen=blob("u8", np.round(np.where(SEEN[s] == 2, 1, NECK[s] * SEEN[s] * smooth(NOR[s][:, 2], .10, .42)) * 255))) for s in "mf"}    # where the picture of the face lies
+for k, d in UNITS.items(): head["units"][k] = sparse(d * (1 - np.clip(spread(SCs, 3) * 2.5, 0, 1))[:, None])    # the scalp stays under its hair
 o, q = top4(W); head["joint4"], head["weight4"] = blob("u8", o), blob("u8", q)
 bf = [(f, t) for (f, t), g in zip(B.faces, B.group) if g == "body"]
 src, uv, ix = render_mesh(bf, B.vt); hw = W[:, BONES.index("head")] + W[:, BONES.index("neck")]
@@ -337,6 +355,7 @@ for P in parts:
     jo, we = top4(w); d = dict(name=P["name"], mat=P["mat"], tex=P["tex"], n=len(src), src=blob("u16", src), uv=blob("u16", np.round((uv - umin) / umax * 65535)), uvs=float(umax), slot=blob("u8", slot), idx=blob("u16", np.array(ix)),
         bi=blob("u16", p.idx), bw=blob("i16", np.round(np.clip(p.w, -3.9, 3.9) * 8192)), bo=blob("i16", np.round(np.clip(p.off * .1, -1, 1) * Q)), scale=[[int(a), int(b), round(float(c), 5)] for a, b, c in p.scale], jo=blob("u8", jo), we=blob("u8", we), hide=blob("u8", np.packbits(P["hide"], bitorder="little")), near=blob("u8", np.packbits(P["near"], bitorder="little")))
     if P["face"]: d["face"] = 1
+    if P.get("lock"): q_ = P["lock"]; d["hn"] = blob("i8", np.round(q_["n"][src] * 127)); d["ht"] = blob("i8", np.round(q_["t"][src] * 127)); d["hs"] = blob("u8", np.round(np.clip(q_["s"][src], 0, 1) * 255))
     if P["shell"] is not None: d["shell"] = blob("u8", np.round(np.asarray(P["shell"])[src] * 255))
     for k in ("rough", "under", "sock", "sheen", "double", "metal", "lift", "bald"):
         if k in P: d[k] = P[k]

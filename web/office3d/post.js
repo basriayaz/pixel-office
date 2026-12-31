@@ -4,8 +4,8 @@ import * as T from "../vendor/three.js";
 
 const VERT = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }";
 const AO = `
-varying vec2 vUv; uniform sampler2D tDepth; uniform mat4 uInv, uProj; uniform vec2 uPx; uniform float uNear, uFar;
-vec3 at(vec2 uv){ float d = texture2D(tDepth, uv).x; vec4 p = uInv * vec4(uv * 2. - 1., d * 2. - 1., 1.); return p.xyz / p.w; }
+varying vec2 vUv; uniform sampler2D tDepth; uniform mat4 uProj; uniform vec2 uPx; uniform float uNear, uFar;
+vec3 at(vec2 uv){ float z = uProj[3][2] / (texture2D(tDepth, uv).x * 2. - 1. + uProj[2][2]); return vec3((uv * 2. - 1.) * z / vec2(uProj[0][0], uProj[1][1]), -z); }
 vec2 pack(float v){ v = clamp(v, 0., .9999) * 255.; return vec2(floor(v) / 255., fract(v)); }
 void main(){
   float d0 = texture2D(tDepth, vUv).x; if (d0 >= 1.) { gl_FragColor = vec4(1., 1., 1., 1.); return; }
@@ -36,7 +36,7 @@ export class Post {
   constructor() {
     const quad = new T.BufferGeometry(); quad.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); quad.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
     const pass = (frag, uniforms) => { const s = new T.Scene(), m = new T.Mesh(quad, new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, blending: T.NoBlending })); m.frustumCulled = false; s.add(m); return { s, u: uniforms }; };
-    this.ao = pass(AO, { tDepth: { value: null }, uInv: { value: new T.Matrix4() }, uProj: { value: new T.Matrix4() }, uPx: { value: new T.Vector2() }, uNear: { value: 0 }, uFar: { value: 1 } });
+    this.ao = pass(AO, { tDepth: { value: null }, uProj: { value: new T.Matrix4() }, uPx: { value: new T.Vector2() }, uNear: { value: 0 }, uFar: { value: 1 } });
     this.out = pass(OUT, { tColor: { value: null }, tAo: { value: null }, uAo: { value: new T.Vector2() }, uK: { value: .95 } }); this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.on = true; this.size = new T.Vector2();
   }
   resize(r) {
@@ -48,7 +48,7 @@ export class Post {
   render(r, scene, cam) {
     if (!this.on) { if (this.rt) this.free(); r.render(scene, cam); return; }
     this.resize(r); const a = this.ao.u, o = this.out.u; r.setRenderTarget(this.rt); r.clear(); r.render(scene, cam);
-    a.tDepth.value = this.rt.depthTexture; a.uInv.value.copy(cam.projectionMatrixInverse); a.uProj.value.copy(cam.projectionMatrix); a.uNear.value = cam.near; a.uFar.value = cam.far; r.setRenderTarget(this.half); r.render(this.ao.s, this.cam);
+    a.tDepth.value = this.rt.depthTexture; a.uProj.value.copy(cam.projectionMatrix); a.uNear.value = cam.near; a.uFar.value = cam.far; r.setRenderTarget(this.half); r.render(this.ao.s, this.cam);
     o.tColor.value = this.rt.texture; o.tAo.value = this.half.texture; r.setRenderTarget(null); r.render(this.out.s, this.cam);
   }
 }

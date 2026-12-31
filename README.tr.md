@@ -301,7 +301,7 @@ npm run typecheck
 
 ## Emeği geçen
 
-[Basri Ayaz](https://github.com/basriayaz) yaptı. [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk) üzerine kurulu. 3B görünüm: [three.js](https://threejs.org) (MIT); çalışanların beden, yüz, saç ve kıyafetleri [MakeHuman topluluğunun](https://static.makehumancommunity.org) varlıklarından (CC0). MIT lisanslı — bkz. [LICENSE](LICENSE).
+[Basri Ayaz](https://github.com/basriayaz) yaptı. [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk) üzerine kurulu. 3B görünüm: [three.js](https://threejs.org) (MIT); çalışanların beden, yüz, saç ve kıyafetleri [MakeHuman topluluğunun](https://static.makehumancommunity.org) varlıklarından (CC0); on altı yüz bir görsel yapay zekâsına çizdirildi, gerçek kişilere ait değil. MIT lisanslı — bkz. [LICENSE](LICENSE).
 
 ---
 

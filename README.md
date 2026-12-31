@@ -300,7 +300,7 @@ npm run typecheck
 
 ## Credits
 
-Made by [Basri Ayaz](https://github.com/basriayaz). Built on the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk). 3D view: [three.js](https://threejs.org) (MIT); the employees' bodies, faces, hair and clothes are made from the [MakeHuman community](https://static.makehumancommunity.org)'s assets (CC0). MIT licensed — see [LICENSE](LICENSE).
+Made by [Basri Ayaz](https://github.com/basriayaz). Built on the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk). 3D view: [three.js](https://threejs.org) (MIT); the employees' bodies, faces, hair and clothes are made from the [MakeHuman community](https://static.makehumancommunity.org)'s assets (CC0); the sixteen faces were drawn by an image model and show nobody real. MIT licensed — see [LICENSE](LICENSE).
 
 ---
 

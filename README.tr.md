@@ -141,6 +141,8 @@ Konuşma gerçek de. Her çalışanın iki ofis aracı var, `list_colleagues` ve
 
 Üst çubuktaki **3D** düğmesi (ya da `/?view=3d`) aynı ofisi üç boyutlu gösterir; **2D** piksellere döndürür. Döndürmek için sürükle, taşımak için sağ tuşla (ya da Shift ile) sürükle, yakınlaşmak için kaydır, yakından bakmak için çift tıkla, tüm ofis için ⌂. Sohbet, toplantı, olaylar, düzenleme, eşya mağazası ve karakter tasarımı dahil her şey aynen çalışır. WebGL 2 destekleyen bir tarayıcı ister.
 
+Sağ alttaki **Ofise gir** düğmesi seni patron olarak ofisin içine koyar, üçüncü şahıs oyunlardaki gibi: fareyle bak, `W A S D` ya da oklarla yürü, `Shift` ile koş, `Boşluk` ile zıpla, `C` ile eğil; `E` ile boş bir yere otur, kalk, kahve yap, bitki sula ya da önündeki çalışanla konuş (sohbeti açılır). `V` birinci şahsa geçer, tekerlek kamerayı yaklaştırır, `1` `2` `3` el kol hareketleridir, 👔 görünümünü değiştirir. `Esc` fareyi bırakır, bir daha basınca çıkarsın. Telefonda sol başparmak yürütür, sağ başparmak baktırır. Patron yalnızca senin tarayıcında yaşar: aynı ofisi açan başkası seni görmez.
+
 ### Eşya mağazası ve coinler
 
 Biten iş kazandırır: görev başına **20 coin**, yalnızca araştırma görevi için 12, bir günde 3, 5 ve 10 görev bitince de bonus. **🧰 Araçlar → 🛒 Eşya mağazası** bütün temalardan 154 parça (mutfak, ofis, dinlenme, süs, duvar) içeren tam ekran bir mağaza; "günün yıldızı", günlük indirimler ve efsanevi parçalarla. **Ofiste dene** eşyayı önce yerleştirir, coin'i ancak sonra ister; alınan eşyalar depoda bekler, her şey fiyatının %80'ine geri satılabilir.

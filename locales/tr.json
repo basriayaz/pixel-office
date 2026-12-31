@@ -429,6 +429,33 @@
     "sick": "hasta"
   },
   "ui": {
+    "walk": {
+      "enter": "Ofise gir",
+      "enterTip": "Ofiste kendin gez",
+      "hint": "Fareyle bak, WASD ile yürü, Shift ile koş, Boşluk ile zıpla, C ile eğil, E ile otur, konuş ve eşyaları kullan.",
+      "exit": "Çık",
+      "eyes": "Birinci şahıs",
+      "dress": "Görünümün",
+      "done": "Tamam",
+      "run": "Koş",
+      "duck": "Eğil",
+      "jump": "Zıpla",
+      "use": "Kullan",
+      "space": "Boşluk",
+      "kMove": "yürü",
+      "kEmote": "hareketler",
+      "kMouse": "fareyi bırak, tekrar: çık",
+      "sit": "Otur",
+      "standUp": "Kalk",
+      "stop": "Bırak",
+      "talk": "{name} ile konuş",
+      "coffee": "Kahve yap",
+      "water": "Bitkiyi sula",
+      "read": "Oku",
+      "gaze": "Dışarı bak",
+      "useIt": "Burada dur",
+      "takeMouse": "Etrafa bakmak için tıkla"
+    },
     "view3d": {
       "to3d": "Ofisi 3 boyutlu göster",
       "to2d": "Piksel ofise dön",

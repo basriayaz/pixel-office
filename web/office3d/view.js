@@ -14,10 +14,11 @@ import { drawScreen } from "./screens.js";
 import { overhead } from "./hud.js";
 import { WALL_H } from "./decor.js";
 import { Post } from "./post.js";
+import { Boss } from "./boss.js";
 
 const YAW = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 }, still = () => REDUCED_MOTION.matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), V = (x, y, z) => new T.Vector3(x, y, z);
-const LIGHTS = 8, DEF = { yaw: 0, pitch: .84, zoom: 1, tx: 15, tz: 9.3 };
+const FOV = 26, LIGHTS = 8, DEF = { yaw: 0, pitch: .84, zoom: 1, tx: 15, tz: 9.3 };
 const tween = (a, b, dt, r) => a + (b - a) * (1 - Math.exp(-dt * r));
 
 export function lightRig(scene, renderer, shadow = 4096) {
@@ -36,11 +37,11 @@ export class View3D {
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.NeutralToneMapping; r.setClearAlpha(0); r.info.autoReset = true;
     gl.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.lost = true; }); gl.addEventListener("webglcontextrestored", () => { this.lost = false; });
     this.scene = new T.Scene(); const big = r.capabilities.maxTextureSize >= 8192; this.rig = lightRig(this.scene, r, big ? 4096 : 2048); this.beam = windowLight(this.scene);
-    this.cam = new T.PerspectiveCamera(26, 1.6, .5, 160); this.v = { ...DEF }; this.g = { ...DEF }; try { Object.assign(this.g, JSON.parse(localStorage.getItem("po.cam3d") || "{}")); } catch {} this.v = { ...this.g };
+    this.cam = new T.PerspectiveCamera(FOV, 1.6, .5, 160); this.v = { ...DEF }; this.g = { ...DEF }; try { Object.assign(this.g, JSON.parse(localStorage.getItem("po.cam3d") || "{}")); } catch {} this.v = { ...this.g };
     this.world = new T.Group(); this.wallG = new T.Group(); this.furn = new T.Group(); this.folk = new T.Group(); this.marks = new T.Group(); this.world.add(this.furn, this.wallG, this.folk, this.marks); this.scene.add(this.world);
     this.lamps = [...Array(LIGHTS)].map(() => { const l = new T.PointLight("#ffd9a0", 0, 7, 1.6); this.scene.add(l); return l; });
     this.post = new Post(); this.items = new Map(); this.people = new Map(); this.desks = new Map(); this.ray = new T.Raycaster(); this.dpr = Math.min(1.6, window.devicePixelRatio || 1); this.slow = 0; this.level = 0; this.night = -1; this.power = 1;
-    this.makeMarks(); this.makeConfetti(); this.listen();
+    this.makeMarks(); this.makeConfetti(); this.boss = new Boss(this); this.listen();
   }
 
   // ---------- taking over / giving back ----------
@@ -54,7 +55,7 @@ export class View3D {
     o.particles = []; o.hovered = null; o.fit(); this.last = performance.now();
   }
   disable() { this.o.walkSpeed = 0;
-    const o = this.o; if (!this.on) return; this.on = false; this.endDrag();
+    const o = this.o; if (!this.on) return; this.boss.leave(); this.on = false; this.endDrag();
     for (const k of ["view3d", "draw", "fit", "placeRoomLabels", "toLogical", "hitTest", "burst", "pick3d"]) delete o[k];
     this.gl.remove(); document.body.classList.remove("view-3d"); this.wrap.style.width = this.wrap.style.height = ""; for (const { el } of o.roomEls) el.style.display = ""; o.fit();
   }
@@ -75,14 +76,14 @@ export class View3D {
   }
   /** How far away the whole office just fits (seen from the usual angle). */
   fitDistance() {
-    const c = new T.PerspectiveCamera(this.cam.fov, this.cam.aspect), pts = []; for (const x of [-.4, 30.4]) for (const [y, z] of [[0, 17.7], [WALL_H + .1, 1.8], [0, 1.8]]) pts.push(V(x, y, z));
+    const c = new T.PerspectiveCamera(FOV, this.cam.aspect), pts = []; for (const x of [-.4, 30.4]) for (const [y, z] of [[0, 17.7], [WALL_H + .1, 1.8], [0, 1.8]]) pts.push(V(x, y, z));
     let lo = 10, hi = 150; for (let i = 0; i < 22; i++) { const d = (lo + hi) / 2; this.place(c, { ...DEF }, d); c.updateMatrixWorld(); const ok = pts.every((p) => { const q = p.clone().project(c); return Math.abs(q.x) < .985 && Math.abs(q.y) < .97; }); if (ok) hi = d; else lo = d; } return hi;
   }
   place(c, v, d) { c.position.set(v.tx + Math.sin(v.yaw) * Math.cos(v.pitch) * d, .6 + Math.sin(v.pitch) * d, v.tz + Math.cos(v.yaw) * Math.cos(v.pitch) * d); c.lookAt(v.tx, .6, v.tz); }
 
   // ---------- pointer: orbit, pan, zoom ----------
   listen() {
-    const w = this.wrap, P = this.ptr = new Map(), G = this.g, mine = (ev) => this.on && ev.target === this.hud;
+    const w = this.wrap, P = this.ptr = new Map(), G = this.g, mine = (ev) => this.on && !this.boss.on && ev.target === this.hud;
     const editor = () => (this.o.editing && typeof layoutEditor !== "undefined" ? layoutEditor.overlay : null);
     w.addEventListener("pointerdown", (ev) => {
       if (!mine(ev)) return; this.moved = false; const ed = editor();
@@ -109,7 +110,7 @@ export class View3D {
     }, { passive: false });
   }
   endDrag() { this.ptr.clear(); this.wrap.classList.remove("orbiting"); }
-  pan(dx, dy) { const G = this.g, k = this.base / G.zoom * Math.tan(this.cam.fov * Math.PI / 360) * 2 / this.H, x = -dx * k, z = -dy * k / Math.max(.35, Math.sin(G.pitch)); G.tx = clamp(G.tx + x * Math.cos(G.yaw) + z * Math.sin(G.yaw), 0, 30); G.tz = clamp(G.tz - x * Math.sin(G.yaw) + z * Math.cos(G.yaw), 1, 17); }
+  pan(dx, dy) { const G = this.g, k = this.base / G.zoom * Math.tan(FOV * Math.PI / 360) * 2 / this.H, x = -dx * k, z = -dy * k / Math.max(.35, Math.sin(G.pitch)); G.tx = clamp(G.tx + x * Math.cos(G.yaw) + z * Math.sin(G.yaw), 0, 30); G.tz = clamp(G.tz - x * Math.sin(G.yaw) + z * Math.cos(G.yaw), 1, 17); }
   focus(x, z, zoom) { Object.assign(this.g, zoom === 1 ? { tx: DEF.tx, tz: DEF.tz, zoom: 1 } : { tx: clamp(x, 0, 30), tz: clamp(z, 1, 17), zoom }); this.saveCam(); this.nudge(); }
   turn(d) { this.g.yaw += d; this.saveCam(); this.nudge(); }
   zoom(k) { this.g.zoom = clamp(this.g.zoom * k, .6, 5); this.saveCam(); this.nudge(); }
@@ -198,6 +199,7 @@ export class View3D {
     const o = this.o; if (["doze", "dozefree", "yawn", "read", "paper", "brew", "water"].includes(e.anim) || e.micro || lv.laugh > .4) return null;
     let to = null, nice = false, bend = 1; const other = (id) => { const q = this.people.get(id); return q && q.pos ? q : null; };
     if (o.hovered === e.id || (o.selected === e.id && e.status !== "working")) { if (p.greet === undefined) p.greet = t; if (t - p.greet < 6000) { const c = this.cam.position; to = [c.x, c.y, c.z]; nice = t - p.greet < 2600; } } else p.greet = undefined; // you point at them: they look up at you
+    if (!to && this.boss.on && this.boss.near(p.pos, 2.4) && (e.status !== "working" || this.boss.near(p.pos, 1.3))) { const b = this.boss, k = p.met && t - p.met.at < 20000 ? p.met : (p.met = { t }); k.at = t; to = [b.x, b.eyeY(), b.z]; nice = t - k.t < 2400; bend = .9; } // the boss walks by
     if (!to && e.act && (e.act.partner || e.act.victim)) { const q = other(e.act.partner || e.act.victim); if (q) to = [q.pos[0], q.eye || 1.5, q.pos[1]]; if (to && dice(e.seed, Math.floor(t / 1700), 5) < .18) return null; } // and away for a moment
     if (!to && e.meet && !e.path.length) { let s = null; for (const x of o.emps) if (x !== e && x.meet && x.status === "working" && !x.path.length) s = x; if (!s) for (const x of o.emps) if (x !== e && x.meet && x.hand) s = x; if (!s) { const l = o.emps.filter((x) => x !== e && x.meet); if (l.length) s = l[Math.floor(dice(e.seed, Math.floor(t / 2900), 6) * l.length)]; } const q = s && other(s.id); if (q) to = [q.pos[0], q.eye || 1.3, q.pos[1]]; }
     if (!to && !e.path.length && (e.status === "idle" || (e.anim === "type" && !isDeepFocus(e)))) { // somebody walks past, laughs or cheers
@@ -260,8 +262,8 @@ export class View3D {
   frame(t) {
     if (!this.on || this.lost) return; const o = this.o, now = performance.now(), raw = (now - (this.last || now)) / 1000, dt = clamp(raw, .001, .1); this.last = now;
     if (o.editing && typeof layoutEditor !== "undefined" && !layoutEditor.themeOk()) return;
-    this.sync(); const v = this.v, g = this.g; for (const k in v) v[k] = still() ? g[k] : tween(v[k], g[k], dt, 11); this.place(this.cam, v, this.base / v.zoom); this.cam.updateMatrixWorld();
-    const behind = this.cam.position.z < 1.9; this.shell.back.visible = this.wallG.visible = !behind; this.shell.front.visible = behind;
+    this.sync(); const v = this.v, g = this.g; for (const k in v) v[k] = still() ? g[k] : tween(v[k], g[k], dt, 11); if (this.boss.on) this.boss.update(t, dt); if (!this.boss.on) this.place(this.cam, v, this.base / v.zoom); this.cam.updateMatrixWorld(); const inside = this.boss.on;
+    const behind = !inside && this.cam.position.z < 1.9; this.shell.back.visible = this.wallG.visible = !behind; this.shell.front.visible = behind;
     this.light(t); const tt = still() ? 5000 : t; for (const f of this.shell.ticks) f(tt); for (const q of this.items.values()) for (const f of q.ticks) f(tt);
     this.updateDesks(t); this.updatePeople(t, dt); this.updateMarks(t); this.updateEvent(t); this.updateConfetti(dt); this.castShadows(); this.post.render(this.r, this.scene, this.cam); this.drawHud(t); this.labels(); this.pace(raw);
   }
@@ -275,8 +277,8 @@ export class View3D {
   drawHud(t) {
     const g = this.hud.getContext("2d"), o = this.o, still0 = still(); g.setTransform(this.hd, 0, 0, this.hd, 0, 0); g.clearRect(0, 0, this.W, this.H);
     const occ = new Map(o.emps.filter((e) => e.spot && !e.path.length).map((e) => [e.spot.key, e.spot.group || e.spot.key])), tile = Math.abs(this.project(this.v.tx + .5, 0, this.v.tz)[0] - this.project(this.v.tx - .5, 0, this.v.tz)[0]) || 30, s = clamp(tile / 40, .62, 1.35);
-    if (!this.ed || !this.ed.comparing) for (const e of [...o.emps].sort((a, b) => (this.people.get(b.id)?.depth || 0) - (this.people.get(a.id)?.depth || 0))) { const p = this.people.get(e.id); if (p && p.head && p.head[2] < 1 && p.head[0] > -30 && p.head[0] < this.W + 30 && p.head[1] > -40 && p.head[1] < this.H + 30) overhead(g, o, e, p.head, s, t, occ, this.W, still0); }
-    if (this.ed) this.drawEditor(g, this.ed); if (o.offline) { g.fillStyle = "rgba(10,12,20,.5)"; g.fillRect(0, 0, this.W, this.H); }
+    if (!this.ed || !this.ed.comparing) for (const e of [...o.emps].sort((a, b) => (this.people.get(b.id)?.depth || 0) - (this.people.get(a.id)?.depth || 0))) { const p = this.people.get(e.id); if (p && p.head && p.head[2] < 1 && p.head[0] > -30 && p.head[0] < this.W + 30 && p.head[1] > -40 && p.head[1] < this.H + 30) overhead(g, o, e, p.head, this.boss.on ? clamp(5.5 / p.depth, .45, 1.15) : s, t, occ, this.W, still0); }
+    if (this.boss.on) this.boss.hud(g); if (this.ed) this.drawEditor(g, this.ed); if (o.offline) { g.fillStyle = "rgba(10,12,20,.5)"; g.fillRect(0, 0, this.W, this.H); }
   }
   drawEditor(g, ed) {
     g.textAlign = "center"; g.textBaseline = "middle";
@@ -287,6 +289,6 @@ export class View3D {
   labels() {
     const o = this.o, hide = o.editing;
     for (const e of o.emps) { const el = o.labelEls.get(e.id), p = this.people.get(e.id); if (!el || !p) continue; let [x, y] = p.feet; if (o.atSeat(e)) { const c = [[-1, 1.05], [2, 1.05], [-1, 1.9], [2, 1.9]].map(([a, b]) => this.project(e.seat.tx + a, .02, e.seat.ty + b)); x = this.project(e.seat.tx + .5, 0, e.seat.ty + 1.45)[0]; y = Math.max(y, ...c.map((q) => q[1])) - 4; } else y += 5; el.style.left = x.toFixed(1) + "px"; el.style.top = y.toFixed(1) + "px"; el.style.display = p.feet[2] < 1 && !hide ? "" : "none"; el.classList.toggle("selected", e.id === o.selected); }
-    for (const { r, el } of o.roomEls) { const low = r.y1 >= 16, mid = r.x0 === 8, a = this.project(mid ? 11 : (r.x0 + r.x1 + 1) / 2, low ? -.16 : 0, low ? 17.4 : r.y1 + .5), top = Math.cos(this.v.yaw) > .3; el.style.display = top && a[2] < 1 ? "" : "none"; el.style.left = a[0].toFixed(1) + "px"; el.style.top = a[1].toFixed(1) + "px"; }
+    for (const { r, el } of o.roomEls) { const low = r.y1 >= 16, mid = r.x0 === 8, a = this.project(mid ? 11 : (r.x0 + r.x1 + 1) / 2, low ? -.16 : 0, low ? 17.4 : r.y1 + .5), top = !this.boss.on && Math.cos(this.v.yaw) > .3; el.style.display = top && a[2] < 1 ? "" : "none"; el.style.left = a[0].toFixed(1) + "px"; el.style.top = a[1].toFixed(1) + "px"; }
   }
 }

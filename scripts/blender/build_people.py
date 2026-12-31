@@ -30,15 +30,19 @@ SHAPE = {}
 FIT = dict(
     m={"torso/measure-shoulder-dist": 0.07, "torso/torso-scale-depth": 0.42, "torso/torso-scale-vert": 0.72, "torso/torso-muscle-dorsi": 0.43, "torso/torso-muscle-pectoral": 0.24, "torso/torso-vshape": -0.14, "hip/hip-scale-depth": 0.52, "hip/hip-scale-horiz": 0.37, "buttocks/buttocks-volume": 0.3, "stomach/stomach-tone": 0.04, "legs/measure-thigh-circ": -0.04, "legs/measure-calf-circ": -0.08, "legs/measure-knee-circ": 0.21, "legs/upperlegs-height": 0.61, "legs/lowerlegs-height": -0.26, "legs/*-upperleg-scale-depth": 0.3, "legs/*-upperleg-scale-horiz": -0.15, "legs/*-lowerleg-scale-depth": 0.43, "legs/*-lowerleg-scale-horiz": 0.18, "legs/*-upperleg-fat": -0.3, "arms/measure-upperarm-circ": 0.18, "arms/*-upperarm-muscle": 0.11, "arms/*-lowerarm-muscle": 0.63, "arms/*-lowerarm-scale-depth": 0.35, "arms/*-lowerarm-scale-horiz": 0.09, "hands/measure-wrist-circ": 0.28, "arms/measure-upperarm-length": 0.26, "arms/measure-lowerarm-length": 0.11, "hands/*-hand-scale": 0.04},
     f={"torso/measure-shoulder-dist": -0.48, "torso/torso-scale-depth": -0.07, "torso/torso-scale-vert": 0.56, "torso/torso-muscle-pectoral": 0.85, "torso/torso-vshape": 0.14, "hip/hip-scale-depth": -0.1, "hip/hip-scale-horiz": 0.42, "buttocks/buttocks-volume": 0.12, "stomach/stomach-tone": 0.6, "legs/measure-thigh-circ": 0.12, "legs/measure-calf-circ": -0.05, "legs/upperlegs-height": 0.79, "legs/lowerlegs-height": 0.21, "legs/*-upperleg-scale-depth": 0.46, "legs/*-upperleg-scale-horiz": -0.11, "legs/*-lowerleg-scale-depth": 0.39, "legs/*-lowerleg-scale-horiz": 0.33, "legs/*-upperleg-muscle": -0.1, "legs/*-upperleg-fat": -0.31, "arms/measure-upperarm-circ": 0.13, "arms/*-lowerarm-scale-horiz": 0.12, "hands/measure-wrist-circ": 0.05, "arms/measure-upperarm-length": 0.21, "arms/measure-lowerarm-length": 0.12, "hands/*-hand-scale": 0.32, "torso/measure-bust-circ": 0.27, "torso/measure-underbust-circ": -0.11, "torso/measure-waist-circ": 0.43, "torso/torso-scale-horiz": -0.68, "torso/torso-muscle-dorsi": 0.39, "arms/*-upperarm-shoulder-muscle": -0.83, "arms/*-upperarm-muscle": 0.14, "arms/*-upperarm-fat": -0.76, "arms/*-upperarm-scale-depth": 0.09, "arms/*-upperarm-scale-horiz": 0.23})   # (90-60-90 cm at 172 cm)
-def trim(sex):
+# what sets the women's types apart beyond muscle and weight
+TYPE = dict(slim={"torso/measure-waist-circ": -.25, "torso/measure-hips-circ": -.35, "torso/measure-bust-circ": -.35, "legs/measure-thigh-circ": -.40, "legs/measure-calf-circ": -.25, "arms/measure-upperarm-circ": -.25},
+    muscular={"torso/measure-shoulder-dist": .30, "arms/*-upperarm-muscle": .55, "arms/*-upperarm-shoulder-muscle": .60, "arms/*-lowerarm-muscle": .35, "legs/*-upperleg-muscle": .55, "legs/*-lowerleg-muscle": .45, "torso/measure-waist-circ": .15, "torso/torso-muscle-dorsi": .30},
+    heavy={"torso/measure-waist-circ": .61, "torso/measure-hips-circ": .58, "torso/measure-bust-circ": .40, "torso/measure-underbust-circ": .43, "legs/measure-thigh-circ": .54, "legs/measure-knee-circ": .25, "legs/measure-calf-circ": .36, "arms/measure-upperarm-circ": .50, "arms/*-upperarm-fat": .43, "arms/*-lowerarm-fat": .29})
+def trim(sex, more={}):
     out = 0
-    for n, w in FIT[sex].items():
+    for n, w in [*FIT[sex].items(), *more.items()]:
         for q in ("lr" if "*" in n else " "): out = out + B.target(n.replace("*", q) + ("-incr" if w > 0 else "-decr")) * abs(w)
     i, j = B.groups["joint-head-2"][0]; return out - out[i:j + 1].mean(0) * (0, 1, 0)   # (the head stays where the faces expect it)
 TRIM = {s: trim(s) for s in "mf"}
 for sex in "mf":
     for k, (mu, wt) in BODIES[sex].items():
-        SHAPE[sex, k] = B.macro(sex, mu, wt, ideal=.75 if sex == "m" else .9, height=.55 if sex == "m" else .52, cup=.5 if sex == "m" else .72, firm=.75 if sex == "m" else .85) + TRIM[sex]
+        SHAPE[sex, k] = B.macro(sex, mu, wt, ideal=.75 if sex == "m" else .9, height=.55 if sex == "m" else .52, cup=.5 if sex == "m" else .72, firm=.75 if sex == "m" else .85) + (TRIM[sex] if sex == "m" or k not in TYPE else trim(sex, TYPE[k]))
 M = {s: SHAPE[s, "normal"] for s in "mf"}
 if os.environ.get("DUMP"): [np.save(os.environ["DUMP"] + f"/v_{s}.npy", M[s]) for s in "mf"]    # (for measuring the landmarks of the bare head, see faces.py)
 

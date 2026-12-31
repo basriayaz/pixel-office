@@ -36,7 +36,7 @@ function pasture(g, w, h) {
 }
 const cow = (g, x, y) => { g.fillStyle = "rgba(40,60,20,.3)"; g.beginPath(); g.ellipse(x + .2, y + .32, .26, .03, 0, 0, 7); g.fill(); g.fillStyle = "#efeae0"; g.beginPath(); g.roundRect(x, y, .42, .2, .07); g.fill(); g.fillRect(x + .04, y + .16, .045, .16); g.fillRect(x + .32, y + .16, .045, .16); g.beginPath(); g.roundRect(x - .13, y - .03, .16, .13, .04); g.fill(); g.fillStyle = "#33302f"; g.beginPath(); g.ellipse(x + .13, y + .08, .07, .05, 0, 0, 7); g.ellipse(x + .32, y + .06, .06, .06, 0, 0, 7); g.fill(); g.fillStyle = "#d9a097"; g.fillRect(x - .13, y + .05, .07, .05); };
 /** What is outside, by the hour (web/office.js skyColors); the dream and cheese offices have their own view. What stands still is painted once. */
-function view(mode) {
+export function view(mode) {
   let still = null, key = "";
   return (g, w, h, t) => {
     t = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : t; const s = skyColors(), sky = (...c) => { const q = g.createLinearGradient(0, 0, 0, h); c.forEach((v, i) => q.addColorStop(i / (c.length - 1), v)); g.fillStyle = q; g.fillRect(0, 0, w, h); };

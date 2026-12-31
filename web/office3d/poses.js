@@ -13,7 +13,7 @@ const SEATED = new Set(["sit", "type", "wave", "slump", "sip", "stretch", "yawn"
 /** Sizes of a body: hip and shoulder height, shoulder half width, arm length, height of the head. */
 export function bodyOf(p) {
   const J = p.N, s = p.sc, d = (a, b) => J[a].distanceTo(J[b]) * s;
-  return { hip: J.hips.y * s, thigh: (J.hips.y - J.thighL.y) * s, shY: J.armL.y * s, shX: J.armL.x * s, arm: d("armL", "foreL") + d("foreL", "handL"), mouth: J.mouth.y * s, mz: J.mouth.z * s, eye: J.lidL.y * s, fem: p.sex === "f", kf: p.hands.L.kn.dot(p.hands.L.fwd) * s, ks: p.hands.L.kn.dot(p.hands.L.side) * s };
+  return { hip: J.hips.y * s, thigh: (J.hips.y - J.thighL.y) * s, shY: J.armL.y * s, shX: J.armL.x * s, arm: d("armL", "foreL") + d("foreL", "handL"), mouth: J.mouth.y * s, mz: J.mouth.z * s, eye: J.lidL.y * s, fem: p.sex === "f", wide: p.sex === "f" && p.look?.look?.body === "heavy" ? .058 : 0, kf: p.hands.L.kn.dot(p.hands.L.fwd) * s, ks: p.hands.L.kn.dot(p.hands.L.side) * s };
 }
 
 // ---------- hands ----------
@@ -46,6 +46,14 @@ function footAt(u, S, s, g) {
  * o: { anim, t (ms), seed, walk (tiles walked), seat (chair height), seatKind, tool, deep, micro, microT, sipT, talk, laugh, lk, lt, col (mug), still, at (life act start); from Person.move(): ph (strides walked), v (tiles/s), turn (radians/s), acc }
  */
 export function pose(M, o) { const P = body(M, o); express(P, o); return P; }
+/** Ducking (k 0..1): knees and hips bend, the back comes forward, the eyes stay ahead. */
+function duck(P, M, k, going) { const d = .36 * k, z = .34 * k * (M.shY - M.hip); P.hipY -= d; P.hz -= .10 * k; P.lean += .52 * k; P.headPitch -= .40 * k; for (const h of ["L", "R"]) { P["knee" + h] += .04 * k; if (going) { P["hand" + h][1] -= d * .92 - .10 * k; P["hand" + h][2] += z + .06 * k; } else P["foot" + h][2] += (h === "L" ? .10 : -.14) * k; } P.brisk = 14; }
+/** In the air: a.k = 1 on the way up .. -1 on the way down. The feet belong to the body now, not to the floor. */
+function leap(P, a) {
+  const up = max(0, a.k), dn = max(0, -a.k), go = a.go || 0, foot = (x, y, z, r) => ({ x, y, z, roll: r, on: false, b: .5 }), L = foot(.085, .05 + .13 * up, .07 + .20 * go * (.4 + up), .55 * up - .1 * dn), R = foot(-.085, .03 + .06 * up, -.05 - .24 * go * (.4 + up), .75 * up + .1);
+  P.gait = { L, R, live: false }; for (const [h, f] of [["L", L], ["R", R]]) { P["foot" + h] = [f.x, f.y, f.z]; P["toe" + h] = f.roll; P["knee" + h] = .1; } P.hipY -= .03; P.lean += .10 + .06 * go; P.fast = 16;
+  for (const h of ["L", "R"]) { const q = h === "L" ? 1 : -1, o = P["hand" + h]; P["hand" + h] = [o[0] + q * .08, o[1] + .20 + .10 * up, o[2] + .12]; P["pole" + h] = [q * .6, -.1, -1]; }
+}
 function body(M, o) {
   const id = o.seed | 0, K = natureOf(id), t = o.still ? 0 : o.t, seed = (o.seed || 0) % 1000 / 137, a = o.anim, seated = SEATED.has(a), free = a === "sitfree" || a === "dozefree", sitting = seated || free;
   const seat = o.seat ?? SEAT.desk, hip = sitting ? seat + .10 + M.thigh : M.hip, dy = hip - M.hip, sh = M.shY + dy;
@@ -95,15 +103,16 @@ function body(M, o) {
   switch (a) {
     case "walk": {
       const v = o.v ?? PACE, h = min(1.15, v / PACE), g = min(1, v / 2.1), S = strideOf(M.hip, v, id), s = standOf(v), u = o.ph ?? (o.still ? .12 : 0) + o.walk / S, ph = u * 2 * PI, w = M.fem ? 1 : 0, sway = (1 + .22 * w + .15 * K.tilt) * (.35 + .65 * h);
-      const L = footAt(u, S, s, g), R = footAt(u + .5, S, s, g), x = .062 - .010 * w + .03 * (1 - g); P.gait = { L, R, live: o.ph != null }; P.torso = 26; P.fast = 30; P.brisk = 16;
+      const rn = o.run || 0, L = footAt(u, S, s, g), R = footAt(u + .5, S, s, g); if (rn) for (const f of [L, R]) if (!f.on) f.y += .20 * rn * sin(PI * f.b) * (1.3 - .7 * f.b); // running: the heel comes up behind
+      const x = .062 - .010 * w + .03 * (1 - g); P.gait = { L, R, live: o.ph != null }; P.torso = 26; P.fast = 30; P.brisk = 16;
       P.footL = [x, L.y, L.z]; P.footR = [-x, R.y, R.z]; P.toeL = L.roll; P.toeR = R.roll; P.kneeL = P.kneeR = .05; P.outL = P.outR = .10 - .04 * w;
       const c = cos(ph), c1 = cos(ph - .35), si = sin(ph - .15); // c: the left leg in front; si: the weight on the left leg
-      P.hipY = hip - .010 - .038 * h - .025 * K.bounce * h * cos(2 * ph - .5); P.hx = .026 * sway * si; P.hipRoll = .058 * sway * si; P.hipYaw = -.13 * h * c; P.side = -.075 * sway * si; P.twist = .25 * h * K.swing * c1; // the pelvis drops on the side of the free leg; chest and hips turn against each other
+      P.hipY = hip - .010 - .038 * h - .025 * K.bounce * h * cos(2 * ph - .5) - rn * (.030 + .028 * cos(2 * ph - .9)); P.hx = .026 * sway * si; P.hipRoll = .058 * sway * si; P.hipYaw = -.13 * h * c; P.side = -.075 * sway * si; P.twist = .25 * h * K.swing * c1; // the pelvis drops on the side of the free leg; chest and hips turn against each other
       const turn = max(-1, min(1, (o.turn || 0) * v * .06)), acc = max(-1, min(1, (o.acc || 0) * .1)); P.side -= .16 * turn; P.hx += .05 * turn; P.hz = .012 * cos(2 * ph + .6) * h; // into the bend
-      P.lean = .025 + .055 * h - .025 * K.upright + .10 * acc + .012 * cos(2 * ph) * h; P.breath *= .7;
+      P.lean = .025 + .055 * h - .025 * K.upright + .10 * acc + .012 * cos(2 * ph) * h + .13 * rn; P.breath *= .7;
       P.headYaw = -(P.hipYaw + P.twist) * .9 + .30 * max(-1, min(1, (o.turn || 0) * .35)) + (o.still ? 0 : .28 * glance(t, id, 3400)[0]); P.headRoll = -(P.hipRoll + P.side) * .7 + .03 * K.tilt; P.headPitch = .035 - .35 * P.lean + .016 * cos(2 * ph - .2) * h; P.glance = null; // the head stays where it looks
       const psi = P.hipYaw + P.twist, sy = sh + (P.hipY - hip), sz = P.hz + P.lean * (sh - hip), am = (.10 + .37 * h) * K.swing * (1 - .1 * w);
-      const arm = (q, a1) => { const f = -cos(a1 - .22), e = .24 + .20 * h + .30 * h * max(0, -cos(a1 - .55)), r = M.arm * .985 * cos(e / 2), an = am * (f > 0 ? f : .8 * f) + e / 2, l = q > 0 ? 1 : .88; return [q * (M.shX + .050 - .055 * max(0, f) * h) + P.hx, sy - r * cos(an * l), sz - q * M.shX * sin(psi) + r * sin(an * l)]; }; // from the shoulder, a little late, the elbow bending on the way forward
+      const arm = (q, a1) => { const f = -cos(a1 - .22), e = .24 + 1.15 * rn + .20 * h + .30 * h * max(0, -cos(a1 - .55)), r = M.arm * .985 * cos(e / 2), an = am * (f > 0 ? f : .8 * f) + e / 2, l = q > 0 ? 1 : .88; return [q * (M.shX + M.wide + .050 - .055 * max(0, f) * h) + P.hx, sy - r * cos(an * l), sz - q * M.shX * sin(psi) + r * sin(an * l)]; }; // from the shoulder, a little late, the elbow bending on the way forward
       P.handL = arm(1, ph); P.handR = arm(-1, ph + PI); P.poleL = [.16, -.1, -1]; P.poleR = [-.16, -.1, -1]; P.thumbL = [-.45, .5, 1]; P.thumbR = [.45, .5, 1]; P.curlL = .72 + .12 * c; P.curlR = .72 - .12 * c;
       break;
     }
@@ -230,8 +239,10 @@ function body(M, o) {
       else { both([.33, sh - .06 + .03 * sh1, P.hz + .22]); P.poleL = [1, -.9, 0]; P.poleR = [-1, -.9, 0]; P.curlL = P.curlR = 0; }
     }
   }
+  if (o.duck > .01 && !sitting) duck(P, M, o.duck, a === "walk");
+  if (o.air) leap(P, o.air);
   // arms that hang: from wherever the shoulders are now
-  if (!sitting && a !== "walk") { const r = P.hipRoll + P.side, up = sh - hip, yw = P.hipYaw + P.twist; for (const h of ["L", "R"]) { const q = h === "L" ? 1 : -1, l = q > 0 ? loose[0] : loose[1]; if (P["hand" + h] !== l) continue; lay(P, h, l, [-.05, -1, .20, -.96, -.02, -.28], null); l[0] = q * (M.shX + (M.fem ? .044 : .046)) + P.hx - up * r + .004 * q * br; l[1] = P.hipY + up - M.arm * (q === K.side ? .982 : .988) + q * M.shX * r; l[2] = .062 + P.hz + up * P.lean - q * M.shX * yw; } }
+  if (!sitting && a !== "walk") { const r = P.hipRoll + P.side, up = sh - hip, yw = P.hipYaw + P.twist; for (const h of ["L", "R"]) { const q = h === "L" ? 1 : -1, l = q > 0 ? loose[0] : loose[1]; if (P["hand" + h] !== l) continue; lay(P, h, l, [-.05, -1, .20, -.96, -.02, -.28], null); l[0] = q * (M.shX + M.wide + (M.fem ? .044 : .046)) + P.hx - up * r + .004 * q * br; l[1] = P.hipY + up - M.arm * (q === K.side ? .982 : .988) + q * M.shX * r; l[2] = .062 + P.hz + up * P.lean - q * M.shX * yw; } }
   // hands that hold something grip it from the side; a hand at the face turns its palm to it
   if (P.hold) { if (P.holdBy !== "L") P.thumbR = null; if (P.holdBy !== "R") P.thumbL = null; }
   if (a === "wave" || o.hand || a === "stretch" || o.micro === "stretch" || o.speaks || a === "clapsit") P.thumbR = null; if (a === "stretch" || o.micro === "stretch" || o.speaks || a === "clapsit") P.thumbL = null;

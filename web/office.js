@@ -487,7 +487,7 @@ class Office {
 
   freeSpot(e) {
     const taken = new Set(this.emps.filter((o) => o !== e && o.spot).map((o) => o.spot.key));
-    const options = this.spots.filter((s) => !taken.has(s.key) && !(this.meetingOn && s.meet));
+    const options = this.spots.filter((s) => !taken.has(s.key) && s.key !== this.bossSpot && !(this.meetingOn && s.meet));
     return options.length ? this.pickSpot(e, options) : null;
   }
 
@@ -603,7 +603,7 @@ class Office {
       const dt = Math.min(0.05, (now - this.last) / 1000);
       requestAnimationFrame(loop);
       if (document.hidden) { this.last = now; return; }
-      if (REDUCED_MOTION.matches && now - this.last < 200) return;
+      if (REDUCED_MOTION.matches && now - this.last < 200 && !(this.view3d && this.view3d.boss.on)) return;
       this.last = now;
       this.update(dt, now);
       this.draw(now);

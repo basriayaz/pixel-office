@@ -17,7 +17,7 @@ const block = office.slice(office.indexOf("const THEMES = {")), listed = [...blo
 const themes = [...new Set([...listed, ...[...office.matchAll(/THEME_NAMES\.push\("(\w+)"\)/g)].map((m) => m[1])])].filter((t) => t !== "default");
 if (themes.length < 7) miss.push(`themes in office.js (only ${themes.length} found)`);
 for (const t of themes) if (!has(src.themes, t)) miss.push(`theme ${t} (office3d/themes.js)`);
-for (const f of ["vendor/three.js", "view3d.js", "view3d.css", "office3d/view.js", "office3d/studio.js"]) if (!fs.existsSync(path.join(web, f))) miss.push(`file web/${f}`);
+for (const f of ["vendor/three.js", "view3d.js", "view3d.css", "office3d/view.js", "office3d/boss.js", "office3d/studio.js"]) if (!fs.existsSync(path.join(web, f))) miss.push(`file web/${f}`);
 // people: every choice of the character editor needs its pieces, every piece its picture (web/office3d/people/, scripts/blender/)
 const dir = path.join(web, "office3d/people"), raw = zlib.gunzipSync(fs.readFileSync(path.join(dir, "people.bin.gz"))), head = JSON.parse(raw.subarray(4, 4 + raw.readUInt32LE(0))), parts = new Set(head.parts.map((p) => p.name.split(".")[0]));
 const edit = read("chareditor.js"), list = (name) => { const s = edit.slice(edit.indexOf(`const ${name} = [`)); return [...s.slice(0, s.indexOf("];")).matchAll(/\["(\w+)", L_/g)].map((m) => m[1]).filter((v) => v !== "none"); };

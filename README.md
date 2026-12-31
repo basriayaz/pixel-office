@@ -141,6 +141,8 @@ The talking is real, too. Every employee has two office tools, `list_colleagues`
 
 Press **3D** in the top bar (or open `/?view=3d`) to see the same office in three dimensions; **2D** brings the pixels back. Drag to turn it, right-drag (or Shift-drag) to move, scroll or pinch to zoom, double-click for a close-up, ⌂ for the whole office. It is the same office with everything in it: chat, meetings, events, the layout editor, the market and the character creator. It needs a browser with WebGL 2.
 
+**Walk in** (bottom right) puts you, the boss, into the office like in a third-person game: look around with the mouse, walk with `W A S D` or the arrows, run with `Shift`, jump with `Space`, duck with `C`, and press `E` to sit down on a free seat, get up, make a coffee, water a plant or talk to the employee in front of you (their chat opens). `V` switches to first person, the wheel moves the camera, `1` `2` `3` are gestures, 👔 changes how you look. `Esc` frees the mouse, once more leaves. On a phone the left thumb walks, the right one looks. The boss lives in your browser only: nobody else who has the office open sees you.
+
 ### The Market and coins
 
 Finished work pays: **20 coins** for a task, 12 for a research-only task, and a bonus for 3, 5 and 10 tasks done in one day. **🧰 Tools → 🛒 Market** is a full-screen furniture shop with 154 pieces from every theme (kitchen, office, lounge, decor, wall), a "today's star", daily deals and legendary pieces. **Try it in the office** places a piece first and only then asks for coins; bought pieces wait in the depot, and anything can be sold back for 80% of its price.

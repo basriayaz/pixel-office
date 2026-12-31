@@ -429,6 +429,33 @@
     "sick": "sick"
   },
   "ui": {
+    "walk": {
+      "enter": "Walk in",
+      "enterTip": "Walk around the office yourself",
+      "hint": "Mouse to look, WASD to walk, Shift to run, Space to jump, C to duck, E to sit, talk and use things.",
+      "exit": "Leave",
+      "eyes": "First person",
+      "dress": "Your look",
+      "done": "Done",
+      "run": "Run",
+      "duck": "Duck",
+      "jump": "Jump",
+      "use": "Use",
+      "space": "Space",
+      "kMove": "walk",
+      "kEmote": "gestures",
+      "kMouse": "free the mouse, again: leave",
+      "sit": "Sit down",
+      "standUp": "Get up",
+      "stop": "Stop",
+      "talk": "Talk to {name}",
+      "coffee": "Make coffee",
+      "water": "Water the plant",
+      "read": "Read",
+      "gaze": "Look out",
+      "useIt": "Stop here",
+      "takeMouse": "Click to look around"
+    },
     "view3d": {
       "to3d": "Show the office in 3D",
       "to2d": "Back to the pixel office",

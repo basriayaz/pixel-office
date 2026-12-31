@@ -27,3 +27,28 @@ body:not(.pics-3d) .ce-row[data-key="face"] { display: none !important; }
 body.pics-3d .ce-live { display: block; position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 body.pics-3d .ce-live:active { cursor: grabbing; }
 body.pics-3d .ce-stage.has-live .ce-big { visibility: hidden; }
+
+/* walking through the office oneself (web/office3d/boss.js) */
+.boss-ui { display: none; }
+body.view-3d .boss-ui { display: block; position: absolute; inset: 0; z-index: 4; pointer-events: none; font: 600 12px/1.3 "IBM Plex Mono", ui-monospace, monospace; }
+.boss-ui button, .boss-tip { pointer-events: auto; }
+.boss-ui [hidden], body.boss-in .cam-pad, body.boss-in .boss-go, body:not(.boss-in) .boss-bar, body:not(.boss-in) .boss-tip, .boss-pad, body.closed .boss-ui { display: none !important; }
+.boss-go { position: absolute; right: 10px; bottom: 10px; padding: 9px 14px; border: 1px solid var(--accent); border-radius: 9px; background: rgba(18, 20, 29, .86); color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; }
+.boss-go:hover, .boss-go:focus-visible { background: var(--accent); color: #1b1d27; }
+body.layout-editing .boss-go { display: none; }
+.boss-bar { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; align-items: center; }
+.boss-bar button, .boss-pad button { min-width: 32px; height: 32px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 8px; background: rgba(18, 20, 29, .74); color: #f5f0e6; font: inherit; font-size: 15px; cursor: pointer; }
+.boss-bar button:hover, .boss-bar button:focus-visible, body.boss-eyes [data-boss="eyes"], .boss-pad button.on { border-color: var(--accent); color: var(--accent); }
+.boss-keys { padding: 6px 10px; border-radius: 8px; background: rgba(18, 20, 29, .6); color: #d5d9e4; font-weight: 400; font-size: 11px; }
+.boss-keys kbd { padding: 1px 5px; margin-left: 5px; border-radius: 4px; background: rgba(255, 255, 255, .14); color: #fff; font: inherit; font-weight: 600; }
+.boss-tip { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); padding: 8px 14px; border-radius: 9px; background: rgba(18, 20, 29, .82); color: #ffd166; font-size: 13px; white-space: nowrap; pointer-events: none; }
+body.boss-in #office { cursor: default; }
+body.boss-in .away-card { display: none; }
+.boss-ui.coarse .boss-keys { display: none; }
+body.boss-in .boss-ui.coarse .boss-pad { display: grid !important; grid-template-columns: 52px 52px; gap: 10px; position: absolute; right: 14px; bottom: 16px; }
+.boss-pad button { width: 52px; height: 52px; border-radius: 50%; font-size: 20px; touch-action: manipulation; }
+.boss-stick { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; border: 2px solid rgba(255, 255, 255, .35); border-radius: 50%; background: rgba(18, 20, 29, .3); }
+.boss-stick i { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: rgba(255, 255, 255, .6); }
+.boss-look .modal-card { width: min(760px, 94vw); max-height: 90vh; overflow: auto; }
+.boss-look-body { padding: 14px 16px; } .boss-look-foot { padding: 0 16px 16px; text-align: right; }
+@media (max-width: 1100px) { .boss-keys { display: none; } }

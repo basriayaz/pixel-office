@@ -10,6 +10,8 @@ import { loadOffice, ROOT } from "./lib/office-harness.mjs";
 const fx = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/fixtures/layout-default.json"), "utf8"));
 const J = (v) => JSON.parse(JSON.stringify(v));
 const spotView = (s) => { const o = { key: s.key, tx: s.tx, ty: s.ty, dir: s.dir, anim: s.anim }; if (s.via) o.via = [...s.via]; return o; };
+// one deliberate change since the capture: a meeting chair is entered from beside it (it used to be from behind, through its back)
+const beside = (list) => J(list).map((s) => { if (s.via && s.tx >= 23 && s.ty !== s.via[1] && s.tx === s.via[0]) { assert.equal(Math.abs(s.ty - s.via[1]), 1); s.via = [s.tx - 1, s.ty]; } return s; });
 const byKey = (a, b) => (a.key < b.key ? -1 : 1);
 
 // ---------- 1. equivalence with the old hard-coded office ----------
@@ -26,8 +28,8 @@ for (const th of themes) {
 }
 const def = L.build(L.defaultItems());
 assert.deepEqual(J(def.errors), [], "default layout builds without errors");
-assert.deepEqual(J(def.spots).map(spotView).sort(byKey), J(fx.spots).sort(byKey), "spots: key, tile, facing, animation, via");
-assert.deepEqual(J(def.meetingSpots).map(spotView), J(fx.meetingSpots), "meeting spots, in order (chairs first)");
+assert.deepEqual(J(def.spots).map(spotView).sort(byKey), beside(fx.spots).sort(byKey), "spots: key, tile, facing, animation, via");
+assert.deepEqual(J(def.meetingSpots).map(spotView), beside(fx.meetingSpots), "meeting spots, in order (chairs first)");
 assert.deepEqual(J(def.events.food[0].tiles), fx.events.kitchen, "pizza / cake tiles around the round table");
 assert.deepEqual(J(def.events.printer[0].tiles), fx.events.printer, "printer jam tiles");
 assert.equal(def.events.food.length + def.events.printer.length, 2);

@@ -3978,6 +3978,71 @@
           "Uzay boşluğu çok sessizdir.",
           "Hayat bir film, ben başrolüm."
         ]
+      },
+      "boss": {
+        "greet": [
+          "Hoş geldin patron!",
+          "Günaydın patron.",
+          "Selam patron, nasılsın?",
+          "Oo, kimleri görüyorum!",
+          "Merhaba, iyi ki geldin.",
+          "Kolay gelsin patron.",
+          "Patron geldi, toparlanalım.",
+          "Selam! Bir isteğin var mı?",
+          "Buyur patron.",
+          "Bugün keyfin yerinde gibi.",
+          "Hoş geldin, kahve ister misin?",
+          "Selamlar, her şey yolunda."
+        ],
+        "busy": [
+          "Merhaba, şunu bitirip geliyorum.",
+          "Selam patron, işin ortasındayım.",
+          "Az kaldı, bitiyor.",
+          "Tam üstünde çalışıyorum.",
+          "Bir dakika, kaydedeyim.",
+          "Selam! Birazdan hazır.",
+          "Merak etme, yetişecek.",
+          "Bölme beni patron, akıştayım."
+        ],
+        "woken": [
+          "Uyumuyordum! Gözümü dinlendiriyordum.",
+          "Hı? Buradayım, buradayım!",
+          "Ben mi? Düşünüyordum sadece.",
+          "Tam da uyanıyordum."
+        ],
+        "small": [
+          "Bana verecek bir işin var mı?",
+          "İstersen şu an boştayım.",
+          "Bugün ofis sakin.",
+          "Kahve makinesi yine nazlanıyor.",
+          "Geçen haftaki iş güzel çıktı, değil mi?",
+          "Şu masaya bir çiçek yakışırdı.",
+          "Bir sonraki toplantı ne zaman?",
+          "Klima biraz soğuk değil mi?",
+          "Aklımda bir fikir var, anlatayım mı?",
+          "Ekip bugün iyi çalışıyor.",
+          "Öğlen yemeğe çıkıyor muyuz?",
+          "Yeni bir şey öğreniyorum bu ara.",
+          "Manzara buradan güzel görünüyor.",
+          "Bugün erken bitirebiliriz sanki."
+        ],
+        "bye": [
+          "Ben işime döneyim patron.",
+          "Neyse, seni tutmayayım.",
+          "Bir şey olursa buradayım.",
+          "Sonra konuşuruz patron.",
+          "Hadi kolay gelsin!"
+        ],
+        "called": [
+          "Buyur patron.",
+          "Efendim patron?",
+          "Seni dinliyorum.",
+          "Ne lazımsa söyle.",
+          "Evet, hazırım.",
+          "Söyle, not alıyorum.",
+          "Buradayım patron.",
+          "Tabii, konuşalım."
+        ]
       }
     },
     "strip": {
@@ -4289,6 +4354,14 @@
       "boots": "Bot",
       "heels": "Topuklu",
       "customColor": "Özel renk",
+      "form": "Yüz ayrıntıları",
+      "tall": "Boy",
+      "jaw": "Çene genişliği",
+      "chinShape": "Çene ucu",
+      "cheeks": "Elmacık",
+      "nose": "Burun",
+      "lips": "Dudak",
+      "lids": "Göz açıklığı",
       "eyes": "Göz rengi",
       "stubble": "Kirli sakal",
       "mustache": "Bıyık",

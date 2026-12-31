@@ -1,12 +1,12 @@
 # Trousers, shorts and skirts, drafted from the measures of the body.  blender -b --factory-startup -P bottoms.py -- pants.f [skirt ...]
 import os; exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "cloth.py")).read())
 # round the leg: thigh, knee and hem = how much wider than the leg (hem: girth); rise = the waist above the middle of the pelvis; leg = where it ends (0 = ankle, 1 = crotch)
-base = dict(kind="legs", ease=.010, thigh=.030, knee=.050, hem=(.330, .400), rise=(.060, .070), leg=.03, style="jeans", bend=.35, folds=1.3, drop=0, band=.036)
+base = dict(kind="legs", ease=.010, thigh=(.012, .030), knee=(.030, .050), hem=(.300, .400), rise=(.060, .070), leg=.03, style="jeans", bend=.35, folds=1.3, drop=0, band=.036)
 SPEC = dict(
     pants=dict(),
-    trousers=dict(style="suit", thigh=.050, knee=.090, hem=(.375, .430), bend=.45, ease=.012),
-    cargo=dict(style="cargo", thigh=.075, knee=.120, hem=(.360, .420), ease=.018, bend=.35),
-    joggers=dict(style="jog", thigh=.070, knee=.100, hem=(.250, .290), ease=.018, bend=.35),
+    trousers=dict(style="suit", thigh=(.026, .050), knee=(.070, .090), hem=(.360, .430), bend=.45, ease=.012),
+    cargo=dict(style="cargo", thigh=(.050, .075), knee=.120, hem=(.360, .420), ease=.018, bend=.35),
+    joggers=dict(style="jog", thigh=(.040, .070), knee=.100, hem=(.250, .290), ease=.018, bend=.35),
     shorts=dict(style="jeans", leg=(.80, .66), thigh=.060, hem=None), bermuda=dict(style="suit", leg=(.52, .50), thigh=.055, hem=None),
     skirt=dict(kind="skirt", style="skirt", ease=.010, leg=.62, taper=.06, bend=.5, rise=(.070, .070)), longskirt=dict(kind="skirt", style="skirt", ease=.012, leg=.22, taper=.26, bend=.4, rise=(.070, .070)))
 def spec(name, b): i = 0 if b.sex == "f" else 1; return {k: v[i] if isinstance(v, tuple) else v for k, v in {**base, **SPEC[name]}.items()}
@@ -101,7 +101,7 @@ def trims(p, b, c, x):
         q = C[n // 2] * [0, 1, 1] + [.010, -h * .5, .0045]; add([[q + np.array([math.cos(a) * r, math.sin(a) * r, zz]) for a in np.linspace(0, 2 * np.pi, 11)] for r, zz in ((.0001, .002), (.0060, .002), (.0082, .0012), (.0084, -.001))], slot=1, edge=(0, 0, 0, 0), hard=True, wh=(.02, .012))
     if st in ("jeans", "cargo"):   # the back pockets
         for sg in (1, -1):
-            W_ = .070 if b.sex == "f" else .076; cx = sg * (.082 if b.sex == "f" else .092); y1 = c.top - .062; add([[on(cx + sg * .006 * t + u * W_ * (1 - .10 * t), y1 - .078 * t - (.014 * (1 - abs(u) * 2) if t > .99 else 0), .0032, True) for u in np.linspace(-.5, .5, 7)] for t in (0, .25, .5, .75, 1)], wh=(W_, .09))
+            W_ = .070 if b.sex == "f" else .076; cx = sg * (.082 if b.sex == "f" else .092); y1 = c.top - (.076 if b.sex == "f" else .062); add([[on(cx + sg * .006 * t + u * W_ * (1 - .10 * t), y1 - .078 * t - (.014 * (1 - abs(u) * 2) if t > .99 else 0), .0032, True) for u in np.linspace(-.5, .5, 7)] for t in (0, .25, .5, .75, 1)], wh=(W_, .09))
     if st == "cargo":
         cc = b.J["l_upper_leg"]; y1 = b.pel - .20
         for sg in (1, -1):

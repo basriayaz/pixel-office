@@ -232,7 +232,7 @@
           const [dx, dy, d] = tpl.at[0];
           const tx = it.tx + dx, ty = it.ty + dy, dir = d === "item" ? (it.dir || DEFAULT_DIR[it.type]) : d;
           const order = tpl.via === "behind"
-            ? [OPPOSITE[dir], ...DIRS.filter((x) => x !== OPPOSITE[dir] && x !== dir), dir]
+            ? [...DIRS.filter((x) => x !== OPPOSITE[dir] && x !== dir), OPPOSITE[dir], dir] // beside the chair if there is room, else from behind it
             : ["down", "up", "left", "right"];
           const cands = order.map((o) => [tx + DIR_VEC[o][0], ty + DIR_VEC[o][1]]).filter(([x, y]) => free(x, y));
           const via = cands.find(([x, y]) => reach.has(key(x, y))) || cands[0];

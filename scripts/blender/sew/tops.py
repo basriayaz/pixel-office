@@ -3,11 +3,11 @@ import os; exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "c
 base = dict(nd=(.088, .096), nb=(.020, .026), sn=(.064, .080), tip=(.009, .004), ease=(.010, .011, .012), db=(.052, .012), hem=-.018, tail=.030, sleeve="long", wr=(.118, .138), cuff=(.098, .112), cufh=.052, cap=(.155, .165), open=.075, vee=.036, collar="shirt", ua=0, knit=False, bend=.12, folds=1.3, bands=())
 SPEC = dict(
     shirt=dict(),
-    tshirt=dict(nd=(.082, .108), nb=(.024, .040), tail=.020, hem=-.004, sleeve=.17, open=None, collar="crew", knit=True, ease=(.008, .012, .006), tip=.010, cap=(.135, .145), cuff=None),
-    crop=dict(nd=(.086, .108), nb=(.024, .040), tail=.020, hem=.115, sleeve=.15, open=None, collar="crew", knit=True, ease=(.008, .014, .014), tip=.010, cap=(.135, .145), cuff=None),
+    tshirt=dict(nd=(.072, .104), sn=(.057, .076), nb=(.024, .040), tail=.020, hem=-.004, sleeve=.17, open=None, collar="crew", knit=True, ease=(.008, .012, .006), tip=.010, cap=(.135, .145), cuff=None),
+    crop=dict(nd=(.076, .104), sn=(.058, .076), nb=(.024, .040), tail=.020, hem=.115, sleeve=.15, open=None, collar="crew", knit=True, ease=(.008, .014, .014), tip=.010, cap=(.135, .145), cuff=None),
     polo=dict(nd=(.082, .100), nb=(.022, .034), tail=.020, hem=-.004, sleeve=.18, open=.075, vee=.022, collar="polo", knit=True, ease=(.009, .012, .006), tip=.010, cap=(.140, .150), cuff=None),
     tank=dict(nd=(.130, .150), nb=(.095, .100), sn=(.084, .108), tip=(-.030, -.040), tail=.020, hem=-.004, sleeve=None, open=None, collar="bind", knit=True, ease=(.002, .006, .004), ua=(.004, -.004), db=(.022, .012), folds=.8),
-    sweater=dict(nd=(.076, .104), nb=(.022, .038), tail=.020, hem=-.010, open=None, collar="rib", knit=True, ease=(.022, .030, .004), tip=.018, cap=(.125, .135), wr=(.125, .145), cuff=(.088, .100), cufh=.055, bend=.45, bands=("hem", "cuff")),
+    sweater=dict(nd=(.068, .100), sn=(.057, .076), nb=(.022, .038), tail=.020, hem=-.010, open=None, collar="rib", knit=True, ease=(.022, .030, .004), tip=.018, cap=(.125, .135), wr=(.125, .145), cuff=(.088, .100), cufh=.055, bend=.45, bands=("hem", "cuff")),
     dress=dict(nd=.120, nb=.060, sn=(.080, .100), tip=-.016, tail=.012, hem=-.36, sleeve=None, open=None, collar='bind', ease=(.006, .010, .010), ua=.008),
     hoodie=dict(nd=(.086, .104), nb=(.022, .034), tail=.020, hem=-.012, open=None, collar="hood", knit=True, ease=(.030, .038, .006), tip=.022, cap=(.120, .130), wr=(.130, .150), cuff=(.088, .100), cufh=.060, bend=.55, bands=("hem", "cuff")),
 )
@@ -21,7 +21,7 @@ def draft(p, b, H):
     def half(front):
         d = FD if front else BD; k = 0 if front else 1; ys = np.linspace(SHM, UA, 40); side = np.array([[b.arcs(y)[k] + ease(y) + dart(d, y), y] for y in ys]); top = UA + (DB if front else 0)
         ov = lambda u: (lambda q: (LV + (.016 if f_ else .008) if front else LV - .006) + (q[2] if front else q[1][-1] - q[2]))(b.prof(u)); w = b.wide; tx = b.shX + p["tip"]; snp = (p["sn"], ov(p["sn"])); tip = (tx, ov(min(tx, w)) - max(0, tx - w) * .7); nd, nb = p["nd"], p["nb"]
-        neck = bez([(0, snp[1] - nd), (snp[0] * .62, snp[1] - nd), (snp[0], snp[1] - nd * .51), snp]) if front else bez([(0, snp[1] - nb), (snp[0] * .70, snp[1] - nb), (snp[0], snp[1] - nb * .6), snp])
+        rd = .84 if p['collar'] in ('crew', 'rib') else .62; neck = bez([(0, snp[1] - nd), (snp[0] * rd, snp[1] - nd), (snp[0], snp[1] - nd * .51), snp]) if front else bez([(0, snp[1] - nb), (snp[0] * .70, snp[1] - nb), (snp[0], snp[1] - nb * .6), snp])
         ub = side[-1, 0]; cw = tx - .007 if front else tx + .004; g = lambda t: lerp(top, tip[1], t); ah = np.concatenate([bez([tip, (tip[0] - .012, tip[1] - .05), (cw, g(.62)), (cw + .002, g(.46))])[:-1], bez([(cw + .002, g(.46)), (cw + .006, g(.20)), (lerp(cw, ub, .50), top + .004), (ub, top)])])
         t = np.linspace(0, 1, 16)[:, None]; return dict(side=side, neck=neck, sh=np.array(snp) * (1 - t) + np.array(tip) * t + np.array([.4, .9]) * .006 * t * (1 - t), ah=ah, ub=ub, top=top)
     F, B = half(True), half(False)
@@ -85,9 +85,9 @@ def trims(p, b, c, x):
     loop = x[np.concatenate([half(m["fl"], m["bl"]), half(m["fr"], m["br"])[::-1][1:]])]; Bs, Bb = tree(x, c.TW), b.BV; up = np.array([0, 1., 0]); kind = p["collar"]; out = []; n = 97; s = np.linspace(-1, 1, n); o_ = lambda C: unit(np.stack([C[:, 0], np.zeros(len(C)), C[:, 2] - b.J["neck"][2] + .014], 1)); body_n = lambda q: np.array(Bb.find_nearest(Vector(q))[1])
     thin = lambda g, r, k: np.asarray(g)[np.linspace(0, len(g) - 1, r).round().astype(int)][:, np.linspace(0, len(g[0]) - 1, k).round().astype(int)]
     if kind in ("crew", "rib", "bind"):
-        C = mir(even_ring(loop, n, 14)); o = o_(C); h = dict(crew=.017, rib=.024, bind=.009)[kind]; rows = []
-        nr = np.array([body_n(q) for q in C]); tg = np.gradient(C, axis=0); tg[0] = tg[-1] = tg[0] + tg[-1]; tg = unit(tg); rise = unit(np.cross(tg, nr)); rise *= np.sign((rise * up).sum(1) + 1e-9)[:, None]
-        for t, z in ((-.35, .0022), (-.05, .0034), (.25, .0040), (.6, .0036), (1., .0020), (1.0, -.0005)): rows.append(np.array([off(q, Bb, .0035 + max(z, 0) * .5, nr[i]) for i, q in enumerate(C + rise * h * t + nr * z)]))
+        C = mir(even_ring(loop, n, 14 if kind == 'bind' else 26)); o = o_(C); h = dict(crew=.017, rib=.024, bind=.009)[kind]; rows = []
+        nr = np.array([body_n(q) for q in C]); tg = np.gradient(C, axis=0); tg[0] = tg[-1] = tg[0] + tg[-1]; tg = unit(tg); rise = unit(np.cross(tg, nr)); rise *= np.sign((rise * up).sum(1) + 1e-9)[:, None]; rise = rise if kind == 'bind' else unit(rise - o * .55)   # leans against the neck
+        for t, z in ((-.35 if kind == "bind" else -.62, .0022), (-.05, .0034), (.25, .0040), (.6, .0036), (1., .0020), (1.0, -.0005)): rows.append(np.array([off(q, Bb, .0035 + max(z, 0) * .5, nr[i]) for i, q in enumerate(C + rise * h * t + nr * z)]))
         out.append(dict(g=thin(rows, 6, 49), edge=(1, 0, 0, 0), rib=.0062 if kind == "rib" else .0040 if kind == "crew" else 0))
     if kind in ("shirt", "polo"):
         C = mir(even(loop, n, 30)); tg = unit(np.gradient(C, axis=0)); o = o_(C); end = np.clip((np.abs(s) - .55) / .45, 0, 1); f = 1 if kind == "shirt" else .72; tilt = unit(unit(.25 * end[:, None] * o + up) - .10 * (1 - end)[:, None] * o); hs = (.029 - .008 * end ** 3) * f; rows = [mir(np.array([off(q, Bb, .0045, o[i]) for i, q in enumerate(C + tilt * (hs * k / 4)[:, None])])) for k in range(5)]; top = rows[-1]; w = (.043 + .017 * end ** 2) * (1 if kind == "shirt" else .92); fwd = np.where(s < 0, -1, 1)[:, None] * tg * (end ** 3)[:, None]; K = 10; leaf = []

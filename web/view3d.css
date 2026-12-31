@@ -23,7 +23,7 @@ body.pics-3d img[src^="data:"] { image-rendering: auto !important; }
 .ce-stage { position: relative; }
 body.pics-3d .ce-mini { margin-bottom: 14px; }
 .ce-live { display: none; }
-body:not(.pics-3d) .ce-row[data-key="face"] { display: none !important; }
+body:not(.pics-3d) .ce-row[data-key="face"], body:not(.pics-3d) .ce-row[data-key="form"] { display: none !important; }
 body.pics-3d .ce-live { display: block; position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 body.pics-3d .ce-live:active { cursor: grabbing; }
 body.pics-3d .ce-stage.has-live .ce-big { visibility: hidden; }

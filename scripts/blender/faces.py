@@ -2,6 +2,9 @@
 # macOS Vision, on the portraits and on a front view of the bare base mesh). The mesh is pulled until its landmarks lie on those of the portrait, and the portrait
 # becomes the picture of the skin, seen from the front. Run by build_people.py, after wardrobe.py.
 FD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "faces"); LM = json.load(open(FD + "/landmarks.json")); SIDE, FACE_PX = .176, 1024
+for s in "mf":   # the bare head stands higher or lower whenever the body below it is changed: the landmarks go with it
+    up_ = float(M[s][LIPS].mean(0)[1] - np.mean(LM["mesh"][s]["inner"], 0)[1]); print("face landmarks", s, "moved up by %.1f mm" % (up_ * 1000))
+    LM["mesh"][s] = {k: [[q[0], q[1] + up_] for q in v] if isinstance(v, list) and v and isinstance(v[0], list) else v for k, v in LM["mesh"][s].items()}
 USE = ["contour", "eyeL", "eyeR", "browL", "browR", "nose", "outer", "inner", "chin"]
 def pts(d): d = dict(d); d["chin"] = [d["median"][-1]]; return np.concatenate([np.array(d[k], float).reshape(-1, 2) for k in USE])
 KIND = np.concatenate([[k] * (1 if k == "chin" else len(LM["mesh"]["f"][k])) for k in USE])
@@ -65,19 +68,20 @@ def face_picture(sex, i, fit, off):
     x, y = np.meshgrid((np.arange(n) + .5) / n - .5, (np.arange(n) + .5) / n - .5); P = np.stack([x.ravel() * SIDE + c[0], y.ravel() * SIDE + c[1]], 1)     # row 0 is the bottom, as Blender has it
     corners = np.array([[a, b] for a in (-.12, .12) for b in (c[1] - .12, c[1] + .12)]); back = rbf(np.concatenate([dst, corners]), np.concatenate([raw, corners]), 1e-5); q = P + back(P); q = (q - src.mean(0)) / k @ Rm + ref.mean(0); X, Y = q[:, 0], -q[:, 1]
     h, w = im.shape[:2]; X = np.clip(X, 0, w - 1.01); Y = np.clip(Y, 0, h - 1.01); x0, y0 = X.astype(int), Y.astype(int); fx, fy = (X - x0)[:, None], (Y - y0)[:, None]; a = im[y0, x0] * (1 - fx) * (1 - fy) + im[y0, x0 + 1] * fx * (1 - fy) + im[y0 + 1, x0] * (1 - fx) * fy + im[y0 + 1, x0 + 1] * fx * fy
-    a = a.reshape(n, n, 3).astype(np.float32); lin = np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4)
+    over = (np.minimum(np.minimum(q[:, 0], w - 1 - q[:, 0]) / w, np.minimum(-q[:, 1], h - 1 + q[:, 1]) / h)).reshape(n, n); a = a.reshape(n, n, 3).astype(np.float32); lin = np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4)
     G = lambda p: ((np.array(p) - c) / SIDE + .5) * n; X, Y = np.meshgrid(np.arange(n) + .5, np.arange(n) + .5)
     # skin only, to measure colour and light: the outline of the face without eyes, brows and lips
     ct = dst[KIND == "contour"]; o = G(ct); cen = o.mean(0); brow = G(dst[np.isin(KIND, ["browL", "browR"])]); ang = np.arctan2(Y - cen[1], X - cen[0]); rad = np.hypot(X - cen[0], Y - cen[1])
-    t = np.linspace(0, 1, 40); hair = brow[:, 1].max() + .31 * (brow[:, 1].max() - o[:, 1].min()); oa = np.concatenate([o, [[cen[0] + s * (o[:, 0].max() - cen[0]) * f, brow[:, 1].max() + (hair - brow[:, 1].max()) * h_] for s, f, h_ in ((1, .84, .40), (1, .62, .82), (0, 0, 1), (-1, .62, .82), (-1, .84, .40))]]); th = np.arctan2(oa[:, 1] - cen[1], oa[:, 0] - cen[0]); r = np.hypot(oa[:, 0] - cen[0], oa[:, 1] - cen[1]); s = np.argsort(th)
+    t = np.linspace(0, 1, 40); hair = brow[:, 1].max() + (.26 if sex == 'm' else .31) * (brow[:, 1].max() - o[:, 1].min()); oa = np.concatenate([o, [[cen[0] + s * (o[:, 0].max() - cen[0]) * f, brow[:, 1].max() + (hair - brow[:, 1].max()) * h_] for s, f, h_ in ((1, .84, .40), (1, .62, .82), (0, 0, 1), (-1, .62, .82), (-1, .84, .40))]]); th = np.arctan2(oa[:, 1] - cen[1], oa[:, 0] - cen[0]); r = np.hypot(oa[:, 0] - cen[0], oa[:, 1] - cen[1]); s = np.argsort(th)
     lim = np.interp(ang.ravel(), np.concatenate([th[s] - 2 * np.pi, th[s], th[s] + 2 * np.pi]), np.tile(r[s], 3)).reshape(n, n); inside = rad / lim
     skin = (inside < .95).astype(np.float32)
     def hull(p, grow, sq=1):
         p = G(p); m = p.mean(0); e = np.ptp(p, 0) / 2 + grow; return ((np.abs(X - m[0]) / e[0]) ** 2 + (np.abs(Y - m[1]) / e[1]) ** 2) < 1.25
     for key, gr in (("eyeL", 16), ("eyeR", 16), ("browL", 14), ("browR", 14), ("outer", 12)): skin[hull(dst[KIND == key], gr)] = 0
     med = np.median(lin[skin > 0], 0); num, den = blur(lin * skin[..., None], 80), blur(skin[..., None], 80); num, den = blur(num, 60), blur(den, 60); low = np.where(den > .03, num / np.maximum(den, .03), med); lin = lin * np.clip(med / low, .55, 1.9) ** .8   # the light (and the shadow of the beard) taken out
+    L_ = lum(lin)[..., None]; a_, b_ = blur(blur(L_ * skin[..., None], 26), 20), blur(blur(skin[..., None], 26), 20); f_ = np.where(b_ > .05, a_ / np.maximum(b_, .05), np.median(L_[skin > 0])); lin = lin * np.clip(np.median(L_[skin > 0]) / f_, .72, 1.45) ** (.62 if sex == "m" else .40)   # hollows painted by the light of the portrait: the head has its own
     med = np.median(lin[skin > 0], 0); tgt = np.array([.60, .335, .225], np.float32); lin = lin / med * tgt                     # every face on the same ground colour; the browser tints it
-    out = np.where(lin <= .0031308, lin * 12.92, 1.055 * np.clip(lin, 1e-6, None) ** (1 / 2.4) - .055); mask = 1 - smooth(inside, .84, 1.0); name = f"face_{sex}{i}"
+    out = np.where(lin <= .0031308, lin * 12.92, 1.055 * np.clip(lin, 1e-6, None) ** (1 / 2.4) - .055); mask = (1 - smooth(inside, .80 if sex == 'm' else .74, 1.0 if sex == 'm' else .93)) * smooth(over, .012, .09); name = f"face_{sex}{i}"
     save(name, np.concatenate([out, mask[..., None].astype(np.float32)], 2), 86); return name
 FACE_AT = {s: (0., float(B.joint(M[s], "l-eye")[1]) - (.036 if s == "m" else .030)) for s in "mf"}
 DEEP = dict(m=FACE_D_M, f=FACE_D_F); FITS = {}

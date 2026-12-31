@@ -29,28 +29,40 @@
   const BODIES = [["slim", L_("slim", "Slim")], ["normal", L_("normal", "Average")], ["muscular", L_("muscular", "Muscular")], ["heavy", L_("heavy", "Heavy")]];
   const FACES = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i, String(i + 1)]);
   const GROUPS = [["face", (E.tabs && E.tabs.face) || "Face & Body"], ["hair", (E.tabs && E.tabs.hair) || "Hair"], ["clothes", (E.tabs && E.tabs.clothes) || "Clothes"]];
+  // what makes a face one's own (only the 3D office is close enough to show it); without a choice it follows from the rest of the head: formOf in office3d/people.js
+  const FORM = [["tall", L_("tall", "Height")], ["jaw", L_("jaw", "Jaw")], ["chin", L_("chinShape", "Chin")], ["cheeks", L_("cheeks", "Cheeks")], ["nose", L_("nose", "Nose")], ["lips", L_("lips", "Lips")], ["lids", L_("lids", "Eye opening")]];
   const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const defaultEyes = (fem) => (fem ? "#4a9de0" : "#3b2412");
 
+  // Random people are dressed as somebody would dress: colours that go together, hair that goes with the skin, now and then a hat or glasses.
+  const HAIR_FOR = [["#2b1d14", "#4a2c1a", "#7a5230", "#b8471f", "#d4a05a", "#e6c064", "#1c1c1c"], ["#1c1c1c", "#2b1d14", "#4a2c1a", "#7a5230"], ["#1c1c1c", "#2b1d14"]];
+  const EYES_FOR = [EYES.slice(0, 7), EYES.slice(0, 4), EYES.slice(0, 2)];
+  const OUTFITS = [ // top, bottom, shoes
+    ["#f5f5f5", "#2c3e5c", "#5a3a22"], ["#dfe6f2", "#3b3f4a", "#26222a"], ["#2c3e5c", "#c9b08c", "#5a3a22"], ["#7b2d3b", "#2f3548", "#26222a"], ["#4f6b57", "#c9b08c", "#5a3a22"], ["#c9a074", "#2f3548", "#f2f2f2"],
+    ["#8fa9c4", "#2f3548", "#f2f2f2"], ["#2b2b2b", "#6b7280", "#26222a"], ["#e8dcc8", "#5a4634", "#5a3a22"], ["#b56a52", "#2c3e5c", "#5a3a22"], ["#5d6f8c", "#23272f", "#26222a"], ["#d9a3a0", "#3b3f4a", "#26222a"], ["#3e6b73", "#23272f", "#f2f2f2"], ["#a7a2c4", "#2f3548", "#26222a"],
+  ];
   function randomLook() {
-    const fem = Math.random() < 0.5;
-    const topStyle = pickOne(fem ? ["tshirt", "tshirt", "hoodie", "dress", "blazer", "tank", "crop", "shirt", "sweater", "polo", "suit"] : ["tshirt", "tshirt", "hoodie", "blazer", "tank", "shirt", "sweater", "polo", "suit"]);
+    const fem = Math.random() < 0.5, tone = Math.floor(Math.random() * SKINS.length), kind = tone < 4 ? 0 : tone < 6 ? 1 : 2, [top, bottom, shoeColor] = pickOne(OUTFITS);
+    const topStyle = pickOne(fem ? ["shirt", "shirt", "sweater", "tshirt", "polo", "blazer", "blazer", "dress", "hoodie", "suit", "tank", "crop"] : ["shirt", "shirt", "sweater", "tshirt", "polo", "blazer", "hoodie", "suit", "tank"]), smart = ["shirt", "blazer", "suit", "dress"].includes(topStyle);
+    const some = () => +((Math.random() + Math.random() + Math.random()) / 1.5 - 1).toFixed(1); // mostly near the middle
     const look = {
-      fem, body: pickOne(["normal", "normal", "slim", "muscular", "heavy"]), skin: pickOne(SKINS), hair: pickOne(HAIRS.slice(0, 8)),
-      hairStyle: pickOne(fem ? ["long", "long", "bun", "ponytail", "curly", "bob", "braid", "afro", "sidepart"] : ["short", "short", "buzz", "sidepart", "curly", "spiky", "bald", "balding", "mohawk", "afro"]),
-      eyes: pickOne(EYES), face: Math.floor(Math.random() * FACES.length),
-      beard: !fem && Math.random() < 0.45 ? pickOne(["stubble", "full", "goatee", "chin", "mustache", "long"]) : "none",
-      top: pickOne(TOPS.slice(0, 12)), bottom: pickOne(BOTTOMS.slice(0, 6)),
-      topStyle: topStyle === "blazer" ? "blazer" : topStyle,
-      bottomStyle: fem ? pickOne(["pants", "pants", "skirt", "shorts", "cargo", "joggers", "longskirt", "bermuda"]) : pickOne(["pants", "pants", "shorts", "cargo", "joggers", "bermuda"]),
-      hat: Math.random() < 0.25 ? pickOne(["cap", "beanie", "cowboy", "fedora", "bucket", "beret", "bandana", "hood"]) : "none", hatColor: pickOne(HATCOLORS),
-      glasses: Math.random() < 0.3 ? pickOne(["square", "round", "sun"]) : "none",
-      accessory: Math.random() < 0.2 ? pickOne(["headphones", "headset"]) : "none",
-      shoes: pickOne(fem ? ["dark", "sneakers", "hightops", "boots", "loafers", "sandals", "heels"] : ["dark", "sneakers", "hightops", "boots", "loafers", "sandals"]),
+      fem, body: pickOne(["normal", "normal", "slim", "slim", "muscular", "heavy"]), skin: SKINS[tone], hair: pickOne(HAIR_FOR[kind]),
+      hairStyle: pickOne(fem ? (kind === 2 ? ["curly", "afro", "bun", "braid", "long"] : ["long", "long", "bun", "ponytail", "bob", "bob", "braid", "sidepart"]) : (kind === 2 ? ["short", "buzz", "afro", "curly", "bald"] : ["short", "short", "sidepart", "sidepart", "buzz", "curly", "spiky", "balding"])),
+      eyes: pickOne(EYES_FOR[kind]), face: pickOne([[0, 1, 2, 4, 5, 7], [2, 3, 7], fem ? [3, 6] : [5, 6]][kind]),
+      beard: !fem && Math.random() < 0.45 ? pickOne(["stubble", "stubble", "stubble", "full", "goatee", "chin", "mustache"]) : "none",
+      top, bottom, topStyle,
+      bottomStyle: smart ? (fem ? pickOne(["pants", "pants", "skirt", "longskirt"]) : "pants") : pickOne(fem ? ["pants", "pants", "skirt", "cargo", "joggers", "shorts"] : ["pants", "pants", "pants", "cargo", "joggers", "bermuda"]),
+      hat: !smart && Math.random() < 0.15 ? pickOne(["cap", "beanie", "bucket", "beret"]) : "none", hatColor: pickOne(HATCOLORS),
+      glasses: Math.random() < 0.25 ? pickOne(["square", "round"]) : "none",
+      accessory: Math.random() < 0.15 ? pickOne(["headphones", "headset"]) : "none",
+      shoes: smart ? pickOne(fem ? ["dark", "loafers", "heels"] : ["dark", "loafers"]) : pickOne(["sneakers", "sneakers", "hightops", "boots", "loafers"]), shoeColor,
     };
-    if (topStyle === "blazer") look.blazer = pickOne(BLAZERS);
-    if (topStyle === "suit") { look.top = pickOne(["#2c3e5c", "#3b3f4a", "#2b2b2b", "#5c3d22", "#4a2c3a"]); look.tie = pickOne(TIES); }
-    if (Math.random() < 0.5) look.shoeColor = pickOne(SHOECOLORS);
+    if (/^#(d4a05a|e6c064|b8471f)$/.test(look.hair)) look.face = pickOne(fem ? [0, 4, 5] : [0, 1]); // (fair hair, no black brows)
+    for (const [k] of FORM) look[k] = some();
+    if (topStyle === "dress" || /skirt/.test(look.bottomStyle)) look.shoes = pickOne(["loafers", "loafers", "heels"]); // (no socks under a skirt)
+    if (smart && look.shoeColor === "#f2f2f2") look.shoeColor = "#26222a";
+    if (topStyle === "blazer") { look.blazer = pickOne(BLAZERS); look.top = pickOne(["#f5f5f5", "#dfe6f2", "#e8dcc8"]); }
+    if (topStyle === "suit") { look.top = pickOne(["#2c3e5c", "#3b3f4a", "#2b2b2b", "#5c3d22"]); look.tie = pickOne(TIES); }
     return look;
   }
 
@@ -146,6 +158,15 @@
     });
     row("face", "body", L_("body", "Body"), chips("body", BODIES));
     row("face", "face", L_("faceShape", "Face"), chips("face", FACES)); // (only the 3D office shows faces close enough: view3d.css)
+    row("face", "form", L_("form", "Face details"), (host) => {
+      host.classList.add("ce-sliders");
+      for (const [k, label] of FORM) {
+        const l = document.createElement("label"), s = document.createElement("span"), i = document.createElement("input"); l.className = "ce-slider"; s.textContent = label;
+        i.type = "range"; i.min = -1; i.max = 1; i.step = .1; i.dataset.form = k; let due = 0;
+        i.oninput = () => { cancelAnimationFrame(due); due = requestAnimationFrame(() => { look[k] = +i.value; far = k === "tall"; render(); }); }; // (a new head for every picture at most)
+        i.ondblclick = () => set(k, undefined); l.append(s, i); host.appendChild(l);
+      }
+    });
     row("face", "skin", L_("skin", "Skin tone"), swatches("skin", SKINS, true));
     row("face", "eyes", L_("eyes", "Eye color"), swatches("eyes", EYES, true));
     row("face", "beard", L_("beard", "Beard"), chips("beard", BEARDS));
@@ -217,6 +238,8 @@
         if (key === "beardColor" && (look.fem || !look.beard || look.beard === "none")) visible = false;
         r.style.display = visible ? "" : "none";
       }
+      const form = window.formOf ? window.formOf(look) : {};
+      for (const i of opts_.querySelectorAll("[data-form]")) if (document.activeElement !== i || look[i.dataset.form] === undefined) i.value = form[i.dataset.form] ?? 0;
       onChange && onChange({ ...look });
     }
     document.addEventListener("office3d", () => { if (el.isConnected && el.offsetParent) render(); }); // (which face somebody has is only known once the 3D people are here)

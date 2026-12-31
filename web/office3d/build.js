@@ -13,8 +13,9 @@ export function buildItem(theme, it) {
   let o;
   if (type.wall) { const k = new Kit(); (WALL3[it.type] || (() => {}))(k); o = k.finish(); o.position.set(type.wall.ambient ? 0 : it.tx, 0, 2); }
   else if (it.type === "rug") { o = rug((THEMES[look] || THEMES.default).rug); o.userData.ticks = []; o.userData.lamps = []; o.position.set(it.tx, 0, it.ty); }
-  else if (it.type === "desk") { const k = new Kit(); chair(k, .5, .4, "down", { col: SEAT_COL[theme] }); desk(k, theme, { plant: seedOf(it) % 2 }); o = k.finish(); o.position.set(it.tx, 0, it.ty); }
+  else if (it.type === "desk") { const k = new Kit(), c = new Kit(); chair(c, 0, 0, "down", { col: SEAT_COL[theme] }); desk(k, theme, { plant: seedOf(it) % 2 }); o = k.finish(); const q = o.userData.chair = c.finish(); q.position.set(.5, 0, .4); o.add(q); o.position.set(it.tx, 0, it.ty); }
   else { const k = new Kit(), f = (THEMED[look] && THEMED[look][it.type]) || PIECES[it.type]; if (f) f(k, { v: it.v, dir: it.dir || POLayout.DEFAULT_DIR[it.type], seed: seedOf(it), col: it.type === "meetingChair" ? SEAT_COL[look] : undefined }); o = k.finish(); o.position.set(it.tx, 0, it.ty); }
+  if (it.type === "meetingChair") o.userData.chair = o; // (a chair can be pushed back: view.js)
   o.userData.item = it; return o;
 }
 /** Dark soft patches where things meet the floor: [cx, cz, w, d, strength]. */

@@ -12,16 +12,16 @@ const SEATED = new Set(["sit", "type", "wave", "slump", "sip", "stretch", "yawn"
 
 /** Sizes of a body: hip and shoulder height, shoulder half width, arm length, height of the head. */
 /** A long skirt only lets one take short steps. */
-export const stepOf = (p) => { const l = p.look?.look; return l && l.bottomStyle === "longskirt" && l.topStyle !== "dress" && p.sex === "f" ? .64 : 1; };
+export const stepOf = (p) => { const l = p.look?.look; return l && l.bottomStyle === "longskirt" && l.topStyle !== "dress" && p.sex === "f" ? .56 : 1; };
 export function bodyOf(p) {
   const J = p.N, s = p.sc, d = (a, b) => J[a].distanceTo(J[b]) * s;
-  return { step: stepOf(p), hip: J.hips.y * s, thigh: (J.hips.y - J.thighL.y) * s, shY: J.armL.y * s, shX: J.armL.x * s, cl: (J.armL.x - J.clavL.x) * s, arm: d("armL", "foreL") + d("foreL", "handL"), mouth: J.mouth.y * s, mz: J.mouth.z * s, eye: J.lidL.y * s, fem: p.sex === "f", wide: p.sex === "f" && p.look?.look?.body === "heavy" ? .058 : 0, kf: p.hands.L.kn.dot(p.hands.L.fwd) * s, ks: p.hands.L.kn.dot(p.hands.L.side) * s };
+  return { step: stepOf(p), hip: J.hips.y * s, thigh: (J.hips.y - J.thighL.y) * s, shY: J.armL.y * s, shX: J.armL.x * s, cl: (J.armL.x - J.clavL.x) * s, arm: d("armL", "foreL") + d("foreL", "handL"), mouth: J.mouth.y * s, mz: J.mouth.z * s, eye: J.lidL.y * s, fem: p.sex === "f", wide: p.sex === "f" && p.look?.look?.body === "heavy" ? .058 : 0, coat: { suit: .024, blazer: .024, hoodie: .020, sweater: .010 }[p.look?.look?.topStyle] || 0, kf: p.hands.L.kn.dot(p.hands.L.fwd) * s, ks: p.hands.L.kn.dot(p.hands.L.side) * s };
 }
 
 // ---------- hands ----------
 // bends for people.js: knuckle and middle joint of the index, middle, ring and little finger, the spread, the thumb (-1 out .. 1 opposite) and its bend
 const MUG = [.62, .86, .66, .92, .70, .96, .74, .98, 0, 1, .55], FIST = [1.1, 1.3, 1.12, 1.35, 1.14, 1.35, 1.16, 1.35, 0, 1, .7], PEN = [.74, .46, .92, .72, 1.08, 1.0, 1.14, 1.1, 0, .80, .42], FLAT = [.10, .22, .12, .24, .16, .28, .20, .32, .03, -.15, .12],
-  REST = [.24, .42, .26, .48, .32, .54, .38, .58, .02, .05, .25], KEYS = [.22, .62, .18, .68, .20, .66, .26, .56, .045, .12, .20], MOUSE = [.12, .34, .12, .36, .30, .50, .40, .56, .05, -.25, .22], SPREAD = [.02, .06, .03, .07, .05, .09, .08, .12, .06, .62, .10], SHEET = [.10, .16, .12, .18, .16, .22, .20, .26, .05, .62, .10],
+  ONARM = [.16, .30, .30, .46, .44, .62, .54, .74, .05, .10, .28], REST = [.24, .42, .26, .48, .32, .54, .38, .58, .02, .05, .25], KEYS = [.22, .62, .18, .68, .20, .66, .26, .56, .045, .12, .20], MOUSE = [.12, .34, .12, .36, .30, .50, .40, .56, .05, -.25, .22], SPREAD = [.02, .06, .03, .07, .05, .09, .08, .12, .06, .62, .10], SHEET = [.10, .16, .12, .18, .16, .22, .20, .26, .05, .62, .10],
   PHONE = [.42, .50, .46, .55, .50, .58, .62, .66, .03, .62, .15], POINT = [.04, .08, .95, 1.15, 1.02, 1.2, 1.05, 1.2, 0, .85, .55], PINCH = [.62, .72, .52, .66, .46, .62, .42, .60, .05, .92, .25], OPEN = [.06, .20, .10, .24, .16, .30, .20, .34, .09, -.55, .10], CLASP = [.34, .50, .38, .56, .42, .60, .46, .62, .01, .15, .30];
 /** Puts a hand somewhere: the wrist, the hand's own direction [fingers, palm] (as for a left hand; mirrored for the right one) and the bends of its fingers. */
 const lay = (P, h, w, a, d) => { const q = h === "L" ? 1 : -1; P["hand" + h] = P["laid" + h] = w; P["aim" + h] = [q * a[0], a[1], a[2], q * a[3], a[4], a[5]]; P["digits" + h] = d; };
@@ -32,11 +32,28 @@ const clasp = (P, y, z, x = 0) => { lay(P, "L", [x + .098, y, z], [-.93, -.32, .
 // ---------- walking ----------
 export const PACE = 2.75; // tiles per second of somebody who walks through the office (web/office.js)
 /** How far one goes with two steps, at a speed (tiles/s): slow walkers take shorter steps as well as fewer. */
-export const strideOf = (hip, v, id = 0) => hip * 1.7 * sqrt(max(.12, v) / PACE) * (.5 + .5 * natureOf(id).pace);
+export const strideOf = (hip, v, id = 0) => hip * 1.18 * (max(.10, v) / .93) ** .34 * (.5 + .5 * natureOf(id).pace);
 const standOf = (v) => .625 - .034 * v; // the part of a stride a foot spends on the floor: less when in a hurry
 const curve = (keys) => { const n = 48, out = new Float32Array(n + 2); for (let i = 0; i <= n + 1; i++) { const x = min(1, i / n); let k = 0; while (k < keys.length - 2 && keys[k + 1][0] < x) k++; const [a, p] = keys[k], [b, q] = keys[k + 1], [, o] = keys[max(0, k - 1)], [, r] = keys[min(keys.length - 1, k + 2)], A = keys[max(0, k - 1)][0], B = keys[min(keys.length - 1, k + 2)][0], h = b - a, u = (x - a) / h, m0 = (q - o) * (p - o) * (q - p) <= 0 ? 0 : (q - o) / (b - A) * h, m1 = (r - p) * (q - p) * (r - q) <= 0 ? 0 : (r - p) / (B - a) * h, u2 = u * u, u3 = u2 * u; out[i] = (2 * u3 - 3 * u2 + 1) * p + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * q + (u3 - u2) * m1; } return (x) => { const y = max(0, min(1, x)) * n, i = floor(y); return out[i] + (out[i + 1] - out[i]) * (y - i); }; };
 // the angle of the foot (+ = heel up): on the floor from heel strike over the flat foot to the push off the ball; in the air the toes come up again
 const ROLL = curve([[0, -.36], [.17, 0], [.5, .02], [.76, .38], [1, 1.08]]), FLIGHT = curve([[0, 1.08], [.22, .86], [.55, .08], [.8, -.24], [1, -.36]]);
+// A real person's walk: the mean of 25 strides of "Neutral" from the 100STYLE recordings (Ian Mason et al., CC BY 4.0, https://ianxmason.github.io/100style/), as waves over one stride
+// (u = 0: the left heel strikes). Lengths in metres of a person with a hip height of .955, angles in radians, hands as parts of the arm, seen from the shoulder.
+const GAIT = { hx: [.0014, -.0134, .013, -.0001, 0], hy: [.0066, 0, .0006, -.0052, -.0101, 0, .0001, -.0001, -.0003], hz: [.0002, -.0002, -.0018, -.0197, .0108, 0, -.0008],
+  yaw: [-.0035, -.0592, -.1008, -.0012, .0013, .001, -.0021], pitch: [0, .0012, .0071, .0253, -.0054, 0, .0025, .0018, .0001], roll: [0, .0083, .0007, .0004, .0021, -.0075, -.0051, .0005, .0011],
+  tyaw: [-.0119, -.0001, -.0792, -.0033, -.0001, -.0054, .0018], tpitch: [0, .0007, .0067, .0283, -.0148, .0006, .0021, .0077, .0059], troll: [0, -.0104, -.0233, .001, .0023, .0029, -.0014],
+  ax: [.1041, -.0436, -.0114, .0048, .0011, .0038, -.0007], ay: [-.9821, -.0181, .0017, .0089, -.0031, -.0017, .0016], az: [.0645, -.1325, .0246, .0239, -.0219, -.0004, -.0021] };
+const gait = (n, u) => { const c = GAIT[n]; let y = c[0]; for (let i = 1; i * 2 < c.length; i++) y += c[2 * i - 1] * cos(2 * PI * i * u) + c[2 * i] * sin(2 * PI * i * u); return y; };
+const STEP = curve([[0, -.42], [.05, -.34], [.10, -.22], [.15, -.12], [.20, -.07], [.30, -.03], [.50, 0], [.70, .04], [.80, .12], [.90, .33], [.95, .52], [1, .74]]), // the foot on the floor, in the air (+ = heel up), its way forward and its height
+  SWING = curve([[0, .74], [.083, .85], [.167, .87], [.25, .90], [.333, .89], [.417, .79], [.5, .61], [.583, .39], [.667, .15], [.75, -.08], [.833, -.28], [.917, -.40], [1, -.42]]),
+  AHEAD = curve([[0, 0], [.083, -.013], [.167, .005], [.25, .047], [.333, .105], [.417, .20], [.5, .328], [.583, .473], [.667, .622], [.75, .759], [.833, .872], [.917, .955], [1, 1]]),
+  CLEAR = curve([[0, 0], [.083, .030], [.167, .057], [.25, .072], [.333, .074], [.417, .061], [.5, .043], [.583, .030], [.667, .026], [.75, .027], [.833, .021], [.917, .012], [1, 0]]);
+const ease = (x) => { x = max(0, min(1, x)); return x * x * (3 - 2 * x); };
+const KNEE = curve([[0, .06], [.08, .19], [.16, .26], [.24, .26], [.32, .21], [.48, .14], [.64, .12], [.80, .17], [1, .30]]); // of the leg that carries
+function stepAt(u, S, s, g) {
+  u -= floor(u); const front = S * .292; if (u < s) return { z: front - S * u, y: 0, roll: STEP(u / s) * g, on: true, b: 0 };
+  const b = (u - s) / (1 - s); return { z: front - S * s + AHEAD(b) * S * s, y: CLEAR(b) * (.35 + .65 * g), roll: SWING(b) * g, on: false, b };
+}
 /** One foot at phase u (0 = its heel strikes) of a stride S: { z, y, roll, on (on the floor), b (0..1 through the air) }. */
 function footAt(u, S, s, g) {
   u -= floor(u); const front = S * s * .40; if (u < s) return { z: front - S * u, y: 0, roll: ROLL(u / s) * g, on: true, b: 0 };
@@ -82,13 +99,14 @@ function body(M, o) {
   if (!sitting && a !== "walk") {
     // (the hip of that leg is high, the shoulder above it low; the hips lead, the chest and the head answer)
     const w = slot(t, 8600, id, 60), leg = o.still ? .6 * K.side : dice(id, w.i, 61) > .5 ? 1 : -1, k = leg * (o.still ? 1 : .75 + .35 * dice(id, w.i, 62)), D = (ms, n) => (o.still ? 0 : drift(t, ms, id, n));
-    P.hx = .024 * k + .010 * D(2300, 126); P.hz = (M.fem ? .022 : .042) + .012 * D(2900, 128); P.hipRoll = .036 * k; P.side = -.056 * k + .012 * D(3300, 130); P.hipYaw = .03 * k; P.twist = -.045 * k + .035 * D(4100, 132); P.lean += .014 * D(2600, 134); P.headRoll += .035 * k; P.hipY += .020;
-    const f = k > 0 ? "R" : "L", q = k > 0 ? -1 : 1, z = o.still ? .5 : dice(id, w.i, 63); P["foot" + f] = [q * ((M.fem ? .076 : .126) + .020 * z), 0, .035 + .05 * z]; P["knee" + f] = .3; P["out" + f] = (M.fem ? .16 : .22) + .18 * z;
+    P.hx = .031 * k + .010 * D(2300, 126); P.hz = (M.fem ? .022 : .042) + .012 * D(2900, 128); P.hipRoll = .052 * k; P.side = -.078 * k + .012 * D(3300, 130); P.hipYaw = .06 * k; P.twist = -.075 * k + .035 * D(4100, 132); P.lean += .014 * D(2600, 134); P.headRoll += .035 * k; P.hipY += .032; P.lean -= .022; // (the leg that carries is straight)
+    const f = k > 0 ? "R" : "L", q = k > 0 ? -1 : 1, z = o.still ? .5 : dice(id, w.i, 63); P["foot" + f] = [q * ((M.fem ? .076 : .126) + .020 * z), 0, .035 + .05 * z]; P["knee" + f] = .3; { const h = P["hand" + f]; h[1] += .016; h[2] += .022; } // the arm on that side hangs loosely
+    P["out" + f] = (M.fem ? .16 : .22) + .18 * z;
   }
 
   if (sitting) {
     const fz = free && o.seatKind === "stool" ? .3 : .37;
-    const fx = M.fem ? .072 : .12; P.footL = [fx, 0, fz]; P.footR = [-fx, 0, fz - .03]; P.kneeL = P.kneeR = M.fem ? .02 : .16; if (M.fem) P.outL = P.outR = .06; P.hipPitch = -.04; P.hz = seated ? .16 : free && o.seatKind === "sofa" ? .06 : 0;
+    const fx = M.fem ? .072 : .12; P.footL = [fx, 0, fz]; P.footR = [-fx, 0, fz - .03]; P.kneeL = P.kneeR = M.fem ? .02 : .16; if (M.fem) P.outL = P.outR = .06; P.hipPitch = -.04; P.hz = seated ? .16 : free && o.seatKind === "sofa" ? -.005 : 0;
     P.footL[2] += P.hz; P.footR[2] += P.hz;
     if (!o.still) { // nobody sits like a statue: the weight wanders, a foot is drawn in, the other put forward
       const g = slot(t, 15000, id, 140), q = dice(id, g.i, 141), h = dice(id, g.i, 142) > .5 ? "L" : "R", k = h === "L" ? 1 : -1; if (q < .62) { P["foot" + h][2] -= .11 + .06 * q; P["toe" + h] = .42; P["foot" + (h === "L" ? "R" : "L")][2] += .035; } P["knee" + h] += .10 * dice(id, g.i, 143);
@@ -104,18 +122,20 @@ function body(M, o) {
   const L0 = o.laugh || 0;
   switch (a) {
     case "walk": {
-      const v = o.v ?? PACE, h = min(1.15, v / PACE), g = min(1, v / 2.1), S = strideOf(M.hip, v, id) * M.step, s = standOf(v), u = o.ph ?? (o.still ? .12 : 0) + o.walk / S, ph = u * 2 * PI, w = M.fem ? 1 : 0, sway = (1 + .22 * w + .15 * K.tilt) * (.35 + .65 * h);
-      const rn = o.run || 0, L = footAt(u, S, s, g), R = footAt(u + .5, S, s, g); if (rn) for (const f of [L, R]) if (!f.on) f.y += .20 * rn * sin(PI * f.b) * (1.3 - .7 * f.b); // running: the heel comes up behind
-      const x = .062 - .010 * w + .03 * (1 - g); P.gait = { L, R, live: o.ph != null }; P.torso = 26; P.fast = 30; P.brisk = 16;
+      const v = o.v ?? 1.56, h = min(1.15, v / PACE), rn = o.run || 0, g = min(1, v / 1.25), S = strideOf(M.hip, v, id) * M.step, s = .625 + (standOf(v) - .625) * rn, u = o.ph ?? (o.still ? .12 : 0) + o.walk / S, ph = u * 2 * PI, w = M.fem ? 1 : 0;
+      const k = M.hip / .955, far = S / (M.hip * 1.18), a1 = g * far ** .7, G = (n, d = 0) => gait(n, u + d), foot = (d) => { const f = stepAt(u + d, S, s, g); if (!rn) return f; const q = footAt(u + d, S, s, g); if (!q.on) q.y += .20 * rn * sin(PI * q.b) * (1.3 - .7 * q.b); q.z += (f.z - q.z) * (1 - rn); q.y += (f.y - q.y) * (1 - rn); q.roll += (f.roll - q.roll) * (1 - rn); return q; }; // running: the heel comes up behind
+      const L = foot(0), R = foot(.5), x = .072 - .016 * w + .02 * (1 - g); P.gait = { L, R, live: o.ph != null, knee: rn < .05 }; for (const [f, d] of [[L, 0], [R, .5]]) { const q = u + d - floor(u + d); f.load = q < .125 ? ease(q / .125) : q < .5 ? 1 : q < .625 ? 1 - ease((q - .5) / .125) : 0; f.bend = KNEE(min(1, q / .625)) * (.6 + .4 * a1) + .02; } P.torso = 30; P.fast = 34; P.brisk = 18;
       P.footL = [x, L.y, L.z]; P.footR = [-x, R.y, R.z]; P.toeL = L.roll; P.toeR = R.roll; P.kneeL = P.kneeR = .05; P.outL = P.outR = .10 - .04 * w;
-      const c = cos(ph), c1 = cos(ph - .35), si = sin(ph - .15); // c: the left leg in front; si: the weight on the left leg
-      P.hipY = hip - .010 - .038 * h - .025 * K.bounce * h * cos(2 * ph - .5) - rn * (.030 + .028 * cos(2 * ph - .9)); P.hx = .026 * sway * si; P.hipRoll = .058 * sway * si; P.hipYaw = -.13 * h * c; P.side = -.075 * sway * si; P.twist = .25 * h * K.swing * c1; // the pelvis drops on the side of the free leg; chest and hips turn against each other
-      const turn = max(-1, min(1, (o.turn || 0) * v * .06)), acc = max(-1, min(1, (o.acc || 0) * .1)); P.side -= .16 * turn; P.hx += .05 * turn; P.hz = .012 * cos(2 * ph + .6) * h; // into the bend
-      P.lean = .025 + .055 * h - .025 * K.upright + .10 * acc + .012 * cos(2 * ph) * h + .13 * rn; P.breath *= .7;
-      P.headYaw = -(P.hipYaw + P.twist) * .9 + .30 * max(-1, min(1, (o.turn || 0) * .35)) + (o.still ? 0 : .28 * glance(t, id, 3400)[0]); P.headRoll = -(P.hipRoll + P.side) * .7 + .03 * K.tilt; P.headPitch = .035 - .35 * P.lean + .016 * cos(2 * ph - .2) * h; P.glance = null; // the head stays where it looks
-      const psi = P.hipYaw + P.twist, sy = sh + (P.hipY - hip) + M.cl * P.shrugL, sz = P.hz + P.lean * (sh - hip), am = (.10 + .37 * h) * K.swing * (1 - .1 * w);
-      const arm = (q, a1) => { const f = -cos(a1 - .22), e = .24 + 1.15 * rn + .20 * h + .30 * h * max(0, -cos(a1 - .55)), r = M.arm * .985 * cos(e / 2), an = am * (f > 0 ? f : .8 * f) + e / 2, l = q > 0 ? 1 : .88; return [q * (M.shX + M.wide + .050 - .055 * max(0, f) * h) + P.hx, sy - r * cos(an * l), sz - q * M.shX * sin(psi) + r * sin(an * l)]; }; // from the shoulder, a little late, the elbow bending on the way forward
-      P.handL = arm(1, ph); P.handR = arm(-1, ph + PI); P.poleL = [.16, -.1, -1]; P.poleR = [-.16, -.1, -1]; P.thumbL = [-.45, .5, 1]; P.thumbR = [.45, .5, 1]; P.curlL = .72 + .12 * c; P.curlR = .72 - .12 * c;
+      const c = cos(ph), loose = (1 + .35 * w + .15 * K.tilt) * a1; // women's hips move more
+      P.hipY = hip + k * ((G("hy") - .0066) * far * far * K.bounce - .012) - .020 * (far - 1) - rn * (.050 + .028 * cos(2 * ph - .9)); P.hx = k * G("hx") * loose; P.hz = k * G("hz") * a1; P.hipYaw = G("yaw") * loose; P.hipPitch = G("pitch") * a1; P.hipRoll = G("roll") * a1 + .030 * w * a1 * sin(ph - .15);
+      P.twist = G("tyaw") * a1 * K.swing - P.hipYaw + .10 * h * K.swing * cos(ph - .35); P.side = G("troll") * a1 - P.hipRoll;
+      const turn = max(-1, min(1, (o.turn || 0) * v * .06)), acc = max(-1, min(1, (o.acc || 0) * .1)); P.side -= .16 * turn; P.hx += .05 * turn; // into the bend
+      P.lean = .030 + .030 * h - .025 * K.upright + .10 * acc + (G("tpitch") - G("pitch")) * a1 * .7 + .13 * rn; P.breath *= .7;
+      P.headYaw = -(P.hipYaw + P.twist) * .9 + .30 * max(-1, min(1, (o.turn || 0) * .35)) + (o.still ? 0 : .28 * glance(t, id, 3400)[0]); P.headRoll = -(P.hipRoll + P.side) * .7 + .03 * K.tilt; P.headPitch = .035 - .8 * (P.lean - .04) - .5 * P.hipPitch; P.glance = null; // the head stays where it looks
+      const psi = P.hipYaw + P.twist, sy = sh + (P.hipY - hip) + M.cl * P.shrugL, sz = P.hz + P.lean * (sh - hip);
+      const arm = (q, d) => { const am = far * 1.4 * K.swing * (1 - .12 * w), z = G("az", d), y = G("ay", d), X = G("ax", d), side = q * (M.shX + M.wide + .052 + M.arm * (X - .104) * .55) + P.hx, A = [side, sy + M.arm * (y * .992 + .012 * (am - 1)), sz - q * M.shX * sin(psi) + M.arm * (.045 + (z - .0645) * am * (z < .0645 ? 1.55 : 1)) + .01]; if (!rn) return A;
+        const p1 = ph + d * 2 * PI, f = -cos(p1 - .22), e = .24 + 1.15 * rn + .20 * h + .30 * h * max(0, -cos(p1 - .55)), r = M.arm * .985 * cos(e / 2), an = (.10 + .37 * h) * K.swing * (f > 0 ? f : .8 * f) + e / 2, l = q > 0 ? 1 : .88, B = [q * (M.shX + M.wide + .050 - .055 * max(0, f) * h) + P.hx, sy - r * cos(an * l), sz - q * M.shX * sin(psi) + r * sin(an * l)]; return A.map((n, i) => n + (B[i] - n) * rn); };
+      P.handL = arm(1, 0); P.handR = arm(-1, .5); P.poleL = [.16, -.1, -1]; P.poleR = [-.16, -.1, -1]; P.thumbL = [-.45, .5, 1]; P.thumbR = [.45, .5, 1]; P.curlL = .72 + .12 * c; P.curlR = .72 - .12 * c;
       break;
     }
     case "type": {
@@ -141,7 +161,7 @@ function body(M, o) {
         if (q < .20 && on(3000)) { P.fast = 8; P.lean = -.02; chin("R"); P.finger = 14; park("L", .15, deskZ - .08); P.headPitch = -.02; P.headRoll = .07 * K.side; P.pause = "think"; }
         else if (q < .42 && on(4600)) { mouse(); park("L", .14, deskZ - .03, KEYS); P.fast = 9; P.finger = 24; } // the mouse
         else if (q < .54 && on(3600)) { P.lean = .26; P.headPitch = .0; } // closer to the screen
-        else if (q < .66 && on(3300)) { P.fast = 8; P.lean = -.10; crossed(sh - .25, P.hz + .2); P.headPitch = .02; P.headRoll = .05 * K.side; P.pause = "look"; }
+        else if (q < .66 && on(3300)) { P.fast = 8; P.hz -= .10; P.lean = -.15; crossed(sh - .25, P.hz + .17); P.headPitch = .06; P.headRoll = .05 * K.side; P.pause = "look"; }
         else if (q < .74 && on(2200)) { P.fast = 9; headTop(K.side > 0 ? "L" : "R", wave(t, 260)); }
         else if (q < .84 && on(1500)) P.headPitch += .09 * abs(wave(t, 640)); // yes, that is it
       }
@@ -168,13 +188,13 @@ function body(M, o) {
     case "doze": case "dozefree": { P.lid = 1; P.headPitch = .46 + .05 * wave(t, 3800, seed); P.headRoll = .13; P.lean = a === "doze" ? .1 : -.1; P.mouth = .06; P.headYaw = 0; P.breath = .03 * wave(t, 3800, seed + .2); if (a === "dozefree") clasp(P, hip + .13, P.hz + .17); break; }
     case "clapsit": case "clap": { const c = abs(wave(t, 330)); both([.035 + .11 * c, sitting ? 1.1 : sh - .16, P.hz + .34]); P.poleL = [1, -.8, 0]; P.poleR = [-1, -.8, 0]; for (const h of ["L", "R"]) lay(P, h, P["hand" + h], h === "L" ? [-.12, .62, .78, -1, 0, -.1] : [-.12, .80, .58, -1, 0, -.1], FLAT); P.smile = 1; P.mouth = .12; P.fast = 32; P.headPitch = -.02; break; }
     case "sitfree": {
-      if (o.seatKind === "sofa") { P.lean = -.14; P.headPitch = .02; P.handR = [-.15, hip + .08, P.hz + .24]; P.handL = [.3, hip + .1, P.hz + .12]; }
+      if (o.seatKind === "sofa") { P.lean = -.26; P.headPitch = .13; P.footL[2] += .07; P.footR[2] += .03; P.handR = [-.15, hip + .08, P.hz + .24]; P.handL = [.3, hip + .1, P.hz + .12]; }
       else if (o.seatKind === "meet") { P.lean = .08; const n = drift(t, 2700, id, 162); if (o.near) { lay(P, "L", [.125, .872, .37], [-.80, -.07, .55, 0, -1, -.08], REST); lay(P, "R", [-.115, .908, .36], [-.86, -.08, .5, 0, -1, -.1], CLASP); } P.headYaw = .22 * n; }
       if (o.speaks) talkHands(P, t, id, sh, P.hz + .02, K);
-      else if (!o.still) { const m = slot(t, 8200, id, 86), q = dice(id, m.i, 87); P.fast = 8; if (o.seatKind === "meet" && o.near) { const n = slot(t, 2700, id, 82); if (dice(id, n.i, 83) < .5 && n.ms < 600) P.headPitch += .12 * sin(n.ms / 600 * PI * 2) ** 2; if (q < .25) { P.lean = .16; chin("R"); lay(P, "L", [.10, .872, .38], [-.9, -.07, .35, 0, -1, -.08], REST); } else if (q < .45) { P.lean = -.08; crossed(sh - .25, P.hz + .2); } } else if (q < .22) crossed(sh - .25, P.hz + .2); else if (q < .36 && o.seatKind === "sofa") { P.handL = [.42, hip + .30, P.hz - .06]; P.poleL = [1, 0, -.6]; P.curlL = .3; } }
+      else if (!o.still) { const m = slot(t, 8200, id, 86), q = dice(id, m.i, 87); P.fast = 8; if (o.seatKind === "meet" && o.near) { const n = slot(t, 2700, id, 82); if (dice(id, n.i, 83) < .5 && n.ms < 600) P.headPitch += .12 * sin(n.ms / 600 * PI * 2) ** 2; if (q < .25) { P.lean = .16; chin("R"); lay(P, "L", [.10, .872, .38], [-.9, -.07, .35, 0, -1, -.08], REST); } else if (q < .72) { P.hz -= .065; P.lean = -.13; P.headPitch += .06; if (q < .46) crossed(sh - .25, P.hz + .17); else if (q < .60) clasp(P, hip + .115, P.hz + .20); else { both([.15, hip + .085, P.hz + .27]); for (const h of ["L", "R"]) lay(P, h, P["hand" + h], [-.22, -.16, .96, -.12, -1, -.18], REST); } } /* back against the chair */ } else if (q < .22) crossed(sh - .25, P.hz + .2); else if (q < .36 && o.seatKind === "sofa") { P.handL = [.42, hip + .30, P.hz - .06]; P.poleL = [1, 0, -.6]; P.curlL = .3; } }
       break;
     }
-    case "think": { P.atR = 1; P.handR = [-.06, mouthY - .19, face + .02]; P.poleR = [-.35, -1, .25]; P.curlR = 1; lay(P, "L", [-.05, sh - .33, .19], [-.95, .16, -.2, -.2, 0, -1], REST); P.poleL = [1, -.5, .1]; P.headPitch = -.1; P.headRoll = .1; P.headYaw = .2 + .14 * drift(t, 3100, id, 160); P.brow = .6; break; }
+    case "think": { P.atR = 1; P.handR = [-.06, mouthY - .19, face + .02]; P.poleR = [-.35, -1, .25]; P.curlR = 1; lay(P, "L", [-.05, sh - .33, M.fem ? .19 : .235], [-.95, .16, -.2, -.2, 0, -1], ONARM); P.poleL = [1, -.5, M.fem ? .1 : .4]; P.headPitch = -.1; P.headRoll = .1; P.headYaw = .2 + .14 * drift(t, 3100, id, 160); P.brow = .6; break; }
     case "read": { sheet(sh - .20, .33, true); P.headPitch = .4; P.headYaw = .1 * wave(t, 3300, seed); const f = (t / 5200 + seed) % 1; if (f > .9) lay(P, "R", [-.06, sh - .20, .30], [-.6, .6, .5, -.2, -.6, .75], PINCH); break; }
     case "paper": { sheet(sh - .16, .34); P.headPitch = .24; P.headYaw = .12 * wave(t, 2700, seed); break; }
     case "brew": { lay(P, "L", [.13, 1.02 + .02 * wave(t, 1100), .38], [-.45, .05, .9, -.6, -.7, -.2], PINCH); grasp(P, M, [-.05, 1.07, .46], .55, 0, .05, MUG); P.poleR = [-1, -.6, -.2]; P.poleL = [1, -.6, -.2]; P.headPitch = .3; P.lean = .06; P.hold = "mug:" + (o.col || "#f5f5f5"); break; }
@@ -183,7 +203,7 @@ function body(M, o) {
     case "chat": {
       if (o.talk) talkHands(P, t, id, sh, 0, K);
       else { const m = slot(t, 6400, id, 80), q = dice(id, m.i, 81), n = slot(t, 2300, id, 82); if (dice(id, n.i, 83) < .6 && n.ms < 640) P.headPitch += .13 * sin(n.ms / 640 * PI * 2) ** 2 * (1 - .45 * n.ms / 640); P.headRoll += .07 * (dice(id, m.i, 84) - .3); P.lean += .03; P.fast = 9;
-        if (q < .45) crossed(sh - .265, .205); else if (q < .7) { chin("R"); lay(P, "L", [-.04, sh - .36, .19], [-.95, .16, -.2, -.2, 0, -1], REST); P.poleL = [1, -.5, .1]; } else if (q < .88) clasp(P, hip + .09, .185); }
+        if (q < .45) crossed(sh - .265, .205); else if (q < .7) { chin("R"); lay(P, "L", [-.04, sh - .36, M.fem ? .19 : .235], [-.95, .16, -.2, -.2, 0, -1], ONARM); P.poleL = [1, -.5, M.fem ? .1 : .4]; } else if (q < .88) clasp(P, hip + .09, .185); }
       break;
     }
     case "hop": case "cheer": { const s = wave(t, 420); both([.32 + .04 * s, sh + .42, .08]); P.poleL = [1, -.3, 0]; P.poleR = [-1, -.3, 0]; P.smile = 1; P.mouth = .5; P.brow = 1; P.headPitch = -.14; P.curlL = P.curlR = a === "cheer" ? 1.2 : 0; P.fast = 22; if (a === "hop") { P.handL = [M.shX + .16, sh - M.arm * .7, .12]; P.handR = [-.34 - .1 * s, sh + .38, .1]; } const up = o.lift > .02; P.toeL = P.toeR = up ? .45 : 0; if (!up) P.hipY -= .05; break; }
@@ -195,12 +215,13 @@ function body(M, o) {
       if (m === "stretch") { both([.17, sh + M.arm * .9, P.hz - .02]); P.lean = -.18; P.headPitch = -.24; P.lid = .8; P.shrugL = P.shrugR = .25; P.fast = 8; }
       else if (m === "clock") { lay(P, "L", [-.03, 1.13, P.hz + .30], [-.97, .10, .1, .05, -.82, .55], CLASP); P.poleL = [1, -.5, .2]; P.headPitch = .32; P.headYaw = .1; }
       else if (m === "phone" || m === "giggle") { phone(1.10); P.headPitch = .3; P.headYaw = 0; if (m === "giggle") { P.smile = 1; P.mouth = .2 + .15 * wave(t, 240); P.shrugL = P.shrugR = .08 * abs(wave(t, 260)); P.atL = 1; P.handL = [.06, mouthY - .15, P.hz + face + .05]; P.poleL = [.4, -1, .3]; } }
+      else if (o.attend) { P.lean = -.06; P.fast = 7; } // listening, leaning back a little
       else if (!o.still && !m && !L0) { // at the desk with nothing to do
         const g = slot(t, 8600, id, 90), q = dice(id, g.i, 91), on = (ms) => g.ms > 500 && g.ms < 500 + ms, h = dice(id, g.i, 92) > .5 ? "L" : "R"; P.fast = 8;
-        if (q < .11 && on(5200)) { P.atL = P.atR = 1; both([.085, eyeY + .01, P.hz - .075]); P.poleL = [1, .1, .15]; P.poleR = [-1, .1, .15]; for (const h of ["L", "R"]) lay(P, h, P["hand" + h], [-.92, .30, -.25, 0, .15, 1], CLASP); P.lean = -.2; P.headPitch = -.04; P.smile = .35; } // hands behind the head
-        else if (q < .25 && on(5600)) { P.lean = .2; chin(h); P["hand" + h][1] -= .02; P.headRoll = (h === "L" ? -1 : 1) * .10; P.headPitch = .06; } // the chin on a hand
-        else if (q < .34 && on(3000)) { nape(h, wave(t, 700)); P.headRoll = .14 * wave(t, 2600); P.headPitch = .16; P.lid = .35; }
-        else if (q < .41 && on(1900)) headTop(h, wave(t, 250));
+        if (q < .04 && on(5200)) { P.atL = P.atR = 1; both([.085, eyeY + .01, P.hz - .075]); P.poleL = [1, .1, .15]; P.poleR = [-1, .1, .15]; for (const h of ["L", "R"]) lay(P, h, P["hand" + h], [-.92, .30, -.25, 0, .15, 1], CLASP); P.hz -= .09; P.lean = -.2; P.headPitch = -.02; P.smile = .35; } // hands behind the head
+        else if (q > .15 && q < .25 && on(5600)) { P.lean = .2; chin(h); P["hand" + h][1] -= .02; P.headRoll = (h === "L" ? -1 : 1) * .10; P.headPitch = .06; } // the chin on a hand
+        else if (q > .25 && q < .29 && on(3000)) { nape(h, wave(t, 700)); P.headRoll = .14 * wave(t, 2600); P.headPitch = .16; P.lid = .35; }
+        else if (q > .38 && q < .41 && on(1900)) headTop(h, wave(t, 250));
         else if (q < .53 && on(3600)) { lay(P, "R", [-.17, deskY, deskZ - .1], [-.2, -.07, .97, 0, -1, -.08], dig[1]); for (let i = 0; i < 4; i++) { const u = (t / 520 + i * .13) % 1; dig[1][i * 2] = .30 - .34 * rise(u, 0, .16, .20, .34); } P.finger = 36; P.headRoll = .06; } // drumming, from the little finger to the index
         else if (q < .68 && on(5400)) { P.handR = [-.13 + .035 * wave(t, 2900) + .008 * wave(t, 190), deskY - .015, deskZ - .10 + .006 * wave(t, 260)]; P.handR[1] = deskY + .018; lay(P, "R", P.handR, [-.22, -.18, .95, -.80, -.58, -.05], PEN); P.hold = "pen"; P.holdBy = "R"; P.holdIn = [.39 * M.kf, .30 * M.kf, .55 * M.kf]; P.holdUp = true; P.holdAt = [0, .030, -.012, -.55, 0, .40]; P.lean = .13; P.headPitch = .27; P.headYaw = -.08; lay(P, "L", [.14, deskY, deskZ - .06], [-.5, -.08, .86, 0, -1, -.08], FLAT); P.scribble = 1; } // a note
         else if (q < .82 && on(3400)) { const v = dice(id, g.i, 93) > .5 ? 1 : -1; P.twist = .28 * v; P.headYaw = .5 * v; P.headPitch = -.02; } // what are the others up to
@@ -211,7 +232,7 @@ function body(M, o) {
     }
     case "stand": {
       if (o.still || o.calm) break; const g = slot(t, 7400, id, 95), q = dice(id, g.i, 96), on = (ms) => g.ms > 400 && g.ms < 400 + ms; P.fast = 8;
-      if (q < .2 && on(5600)) { both([M.shX - .005, hip + .075, .045]); P.poleL = [1, 0, -.55]; P.poleR = [-1, 0, -.55]; for (const h of ["L", "R"]) lay(P, h, P["hand" + h], [-.20, -.42, .88, -.96, -.1, -.26], REST); P.handL[0] -= .02; P.handR[0] += .02; } // hands on the hips
+      if (q < .2 && on(5600)) { both([M.shX + (M.fem ? .066 : .046) + M.coat, hip + .095, .0]); P.poleL = [1, 0, -.55]; P.poleR = [-1, 0, -.55]; for (const h of ["L", "R"]) lay(P, h, P["hand" + h], [-.16, -.36, .92, -.97, -.06, -.19], REST); for (const h of ["L", "R"]) P["hand" + h][0] += (P.hx || 0); } // hands on the hips
       else if (q < .42 && on(5800)) crossed(sh - .265, .205);
       else if (q < .52 && on(1800)) headTop(K.side > 0 ? "L" : "R", wave(t, 250));
       else if (q < .62 && on(2600)) { lay(P, "L", [.01, sh - .29, .26], [-.97, .10, .1, .05, -.80, .58], CLASP); P.poleL = [1, -.4, .1]; P.headPitch = .3; P.headYaw = .08; } // what time is it
@@ -222,7 +243,22 @@ function body(M, o) {
     case "carry": { P.handR = [-.2, sh - .2, .3]; break; }
     default: break;
   }
-  if (o.speaks && !free) { talkHands(P, t, id, sh, 0, K); }
+  if (o.speaks && !free) { talkHands(P, t, id, sh, sitting ? P.hz + .02 : 0, K); }
+  if (o.mug && ["walk", "sitfree", "chat", "stand", "gaze"].includes(a)) { // a coffee in the right hand, and now and then a sip
+    const x = (t / 14000 + seed) % 1, k = a === "walk" || o.talk || o.still ? 0 : pulse(x, .40, .46, .55, .62), e = .62 * k, c = cos(e), n = sin(e), rest = sitting ? [-.13, hip + .20, P.hz + .25] : [-.14, sh - .33 + (a === "walk" ? .012 * wave(t, 640) : 0), .30], up = [0, mouthY + .004 - .05 * c + .05 * n, P.hz + M.mz + .022 + .05 * n + .05 * c];
+    P.thumbR = null; grasp(P, M, rest.map((v, i) => v + (up[i] - v) * k), .55 - .15 * k, e, .05, MUG); P.atR = k; P.poleR = [-1, -.9, -.2]; P.headPitch -= .16 * k; P.lid = max(P.lid, .4 * k); P.hold = "mug:" + (o.col || "#f5f5f5");
+  }
+  if (o.ease && !o.mug) { // on their feet or on the sofa: arms up and back, or a yawn behind the hand
+    const st = o.ease[0] === "stretch", k = pulse(o.ease[1], .06, .34, .66, .96), to = (H, w) => H.map((v, i) => v + (w[i] - v) * k);
+    if (k > .02 && st) { P.handL = to(P.handL, [.13, sh + M.arm * .90, P.hz - .03]); P.handR = to(P.handR, [-.13, sh + M.arm * .90, P.hz - .03]); P.poleL = [1, 0, -.3]; P.poleR = [-1, 0, -.3]; P.atL = P.atR = 0; P.lean -= .10 * k; P.headPitch -= .22 * k; P.shrugL = P.shrugR = .26 * k; P.mouth = max(P.mouth || 0, .2 * k); if (k > .2) P.thumbL = P.thumbR = null; }
+    if (k > .02 && !st) { P.handR = to(P.handR, [-.07, mouthY - .15, P.hz + face + .05]); P.poleR = [-.4, -1, .3]; P.thumbR = k > .3 ? [-1, .3, -.2] : P.thumbR; P.atR = k; P.mouth = .9 * k; P.brow = k; P.headPitch -= .14 * k; }
+    P.lid = max(P.lid, .85 * k); P.fast = 7;
+  }
+  if (o.says != null && o.says < 1) { const k = pulse(o.says, .0, .22, .45, 1); P.brow = max(P.brow || 0, .75 * k); P.headPitch -= .075 * k; P.lean += .02 * k; } // a new sentence: chin and eyebrows come up with it
+  if (o.greet != null && o.greet < 1) { // a hand up and a nod
+    const k = pulse(o.greet, .06, .28, .70, .96), H = P.handR, w = [-M.shX - .10 - .045 * wave(t, 430), sh + .04, P.hz + .27]; P.handR = H.map((v, i) => v + (w[i] - v) * k); if (k > .3) { lay(P, "R", P.handR, [.02, 1, .10, 0, -.10, 1], OPEN); P.poleR = [-1, -.9, 0]; P.atR = 0; P.hold = null; }
+    P.headPitch += .10 * pulse(o.greet, .10, .22, .26, .42); P.smile = max(P.smile, .8 * k); P.brow = max(P.brow, .5 * k); P.fast = 15;
+  }
   if (o.hand) { P.handR = [-.24, sh + M.arm * .9, P.hz + .04]; P.poleR = [-1, 0, -.4]; lay(P, "R", P.handR, [.05, 1, .05, 0, -.05, 1], OPEN); P.wristR = [0, 0, 0]; P.brow = .6; P.hold = null; } // asks to speak
   if (o.talk || o.speaks) { const z = o.still ? null : stress(t, id); P.headPitch += .03 * drift(t, 1130, id, 172); P.headRoll += .06 * drift(t, 1500, id, 174); P.headYaw += .09 * drift(t, 1300, id, 176); if (z) { P.headPitch += .085 * z.hit - .03 * max(0, z.arm); P.headRoll += .05 * z.hit * (dice(id, z.i, 178) - .5); } P.brow = max(P.brow, .25); }
   // laughing goes over any pose: shoulders shake, eyes shut, and each variant does its own thing with the hands

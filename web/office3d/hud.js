@@ -35,7 +35,7 @@ export function overhead(g, o, e, p, s, t, occupied, W, still) {
   else if (e.status === "sick") { box(g, X, yb, 28, 28, 9, "#fff", X); g.fillStyle = "#e11d48"; g.beginPath(); g.roundRect(X - 2.8, yb - 22, 5.6, 16, 1.5); g.roundRect(X - 8, yb - 16.8, 16, 5.6, 1.5); g.fill(); }
   else if (e.bubble?.kind === "party") { box(g, X, yb, 34, 28, 9, "#fff", X); at(g, X, yb - 13, (g) => { g.fillStyle = "#ffb02e"; g.beginPath(); g.moveTo(-10, 8); g.lineTo(-5, -4); g.lineTo(3, 4); g.closePath(); g.fill(); [["#ff3b3b", 2, -8], ["#4ade80", 9, -5], ["#61afef", 6, 1], ["#c678dd", -2, -9], ["#ffd166", 11, 3]].forEach(([c, a, b]) => { g.fillStyle = c; g.beginPath(); g.arc(a, b, 1.9, 0, 7); g.fill(); }); }); }
   else if (e.bubble?.kind === "done") { box(g, X, yb, 28, 26, 9, "#4ade80", X); line(g, [[X - 6, yb - 13], [X - 1.5, yb - 8], [X + 7, yb - 18]], "#0b3a1e", 3.6); }
-  else if ((e.anim === "chat" && e.spot && !e.act) || (e.anim === "sitfree" && e.spot && ["meet", "sofa", "stool"].includes(e.spot.group) && e.napSpot !== e.spot)) {
+  else if ((e.anim === "chat" && e.spot && !e.act) || (e.anim === "sitfree" && e.spot && !e.act && !e.say && e.spot.group === "meet")) {
     const gr = e.spot.group || e.spot.key; used = [...occupied].some(([k, q]) => k !== e.spot.key && q === gr) && F(t / 1500 + e.seed) % 3 === 0; if (used) { box(g, X, yb, 32, 18, 9, "#fff", X); dots(g, X, yb - 8, t); }
   } else if (e.anim === "think" && F(t / 900) % 3 === 0) { g.fillStyle = "#fff"; for (const [a, b, r] of [[12, 2, 3], [20, -8, 5.5], [31, -20, 9]]) { g.beginPath(); g.arc(X + a, yb + b, r, 0, 7); g.fill(); } g.font = FONT(12); g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("?", X + 31, yb - 19.5); }
   else used = false;

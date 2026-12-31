@@ -163,7 +163,7 @@ class Style:
     """Gathers cards; `done` bakes how much light reaches them and ties them to the body."""
     def __init__(s, sex, seed=11):
         global hr; hr = np.random.default_rng(seed)   # (each style on its own, so work on one leaves the others alone)
-        s.H = HD[sex]; s.sex = sex; s.V, s.UV, s.F, s.N, s.TN, s.S = [], [], [], [], [], []; s.n = 0; s.count = 0; s.flat = []; s.row = []; s.face = 0
+        s.H = HD[sex]; s.sex = sex; s.V, s.UV, s.F, s.N, s.TN, s.S = [], [], [], [], [], []; s.n = 0; s.count = 0; s.flat = []; s.row = []; s.face = 0; s.dim = .06
     def out(s, p):
         """Which way is outward, as a round shape would have it."""
         H = s.H; q = p - H.c; k = float(ss(H.eye[1] - p[1], -.01, .08)); a = unit(np.array([q[0] * 1.15, q[1], q[2]])); b = unit(np.array([q[0], 0, q[2] + .01])); return unit(a * (1 - k) + b * k)
@@ -238,7 +238,8 @@ class Style:
         for c in range(cols):
             for i in range(segs): a = base + c * (segs + 1) + i; s.F.append((a, a + 1, a + segs + 2, a + segs + 1))
         s.n += (cols + 1) * (segs + 1); s.count += cols
-    def done(s, name, **o):
+    def done(s, name, roots=None, slot="hair", **o):
+        """roots: the vertex of the body each point hangs on (a beard goes with the jaw)."""
         V = np.array(s.V); N = np.array(s.N); H = s.H; T = bvh(V, s.F); r = np.random.default_rng(2); dirs = []
         while len(dirs) < 22:
             q = r.normal(size=3); dirs.append(q / np.linalg.norm(q))
@@ -256,12 +257,13 @@ class Style:
                 if loc is not None: light *= .15
                 got += light * w; tot += w
             occ[i] = got / tot
-        lo, hi = np.percentile(occ, 3), np.percentile(occ, 97); occ = np.clip((occ - lo) / (hi - lo), 0, 1); S_ = np.array(s.S, float); S_[:, 0] = np.where(S_[:, 0] == 1., 1., np.clip(S_[:, 0], 0, .97)); fl_ = np.array(s.flat); S_[:, 1] *= (.06 + .94 * occ) * (1 - fl_) + fl_ * .72
+        lo, hi = np.percentile(occ, 3), np.percentile(occ, 97); occ = np.clip((occ - lo) / (hi - lo), 0, 1); S_ = np.array(s.S, float); S_[:, 0] = np.where(S_[:, 0] == 1., 1., np.clip(S_[:, 0], 0, .97)); fl_ = np.array(s.flat); S_[:, 1] *= (s.dim + (1 - s.dim) * occ) * (1 - fl_) + fl_ * .72
         # near the head it goes with the scalp, further down more and more with the chest
         body = M[s.sex]; idx = np.zeros((len(V), 3), int); w = np.zeros((len(V), 3)); y0, y1 = H.eye[1] - .085, H.sh[1] + .015
         for i, q in enumerate(V[s.row]): k = float(ss(y0 - q[1], 0, y0 - y1)); k = round(k * 24) / 24; a = H.ka.find(Vector(q))[1]; b = H.kb.find(Vector(q))[1] if k > 0 else a; idx[i] = (a, b, b); w[i] = (1 - k, k, 0)
+        if roots is not None: idx = np.repeat(np.asarray(roots)[:, None], 3, 1); w = np.tile([1., 0, 0], (len(V), 1))
         one = [(a, b, abs(body[a, i] - body[b, i]) * 10) for i, (a, b) in enumerate(HEADREF)]; off = (V - (body[idx] * w[..., None]).sum(1)) / .1
-        p = Piece(idx, w, off, one, np.array(s.UV), [(list(f), list(f)) for f in s.F], [SI["hair"]] * len(s.F)); p.name = name
+        p = Piece(idx, w, off, one, np.array(s.UV), [(list(f), list(f)) for f in s.F], [SI[slot]] * len(s.F)); p.name = name
         p.off = np.round(p.off * .1 * 16000 / 4) * 4 / 16000 / .1; p.vt[:, 1] = np.round(p.vt[:, 1] * 512) / 512; N = np.round(N * 16) / 16; TN = np.round(np.array(s.TN) * 16) / 16; S_[:, 1:3] = np.round(S_[:, 1:3] * 32) / 32   # (coarser numbers pack better)
         add(name, p, "hair", mat="lock", sex=s.sex, lock=dict(n=N, t=TN, s=S_), **o); print(f"   {name}: {s.count} cards, {len(s.F) * 2} triangles")
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hairstyles.py")).read())

@@ -177,8 +177,8 @@ class Office {
         tx: enters ? ENTRANCE.tx : seat.tx, ty: enters ? ROWS : seat.ty,
         x: (enters ? ENTRANCE.tx : seat.tx) * TILE, y: (enters ? ROWS : seat.ty) * TILE,
         dir: enters ? "up" : "down", anim: enters ? "walk" : "sit", path: [], walkDist: 0, spot: null,
-        restUntil: performance.now() + rand(5000, 16000),
-        bubble: null, unread: 0, seed: i * 977 + 13, sipAt: performance.now() + rand(6000, 20000),
+        restUntil: performance.now() + rand(6000, 70000),
+        bubble: null, unread: 0, seed: i * 977 + 13, sipAt: performance.now() + rand(10000, 60000),
       };
       if (enters) { ne.entering = true; ne.restUntil = 0; }
       return ne;
@@ -314,7 +314,7 @@ class Office {
     if (e.status === "working") { if (!e.workSince) e.workSince = now; } else e.workSince = 0;
     if (REDUCED_MOTION.matches || e.anim !== "sit" || e.status !== "idle") { e.micro = null; return; }
     if (e.micro) {
-      if (now - e.micro.t0 > MICRO_MS[e.micro.kind]) { e.micro = null; e.microAt = now + rand(10000, 26000); }
+      if (now - e.micro.t0 > MICRO_MS[e.micro.kind]) { e.micro = null; e.microAt = now + rand(28000, 75000); }
       else if (e.micro.kind === "giggle") {
         // snickering at the phone: two short bursts of laughter, sometimes with a remark in a balloon
         const m = e.micro;
@@ -325,7 +325,7 @@ class Office {
           if (m.talk && !m.g.length) { const g = lifePick(lifeStrings().giggle); if (g) this.say(e, g, lifeMs(g)); }
         }
       }
-    } else if (e.microAt == null) e.microAt = now + rand(6000, 18000);
+    } else if (e.microAt == null) e.microAt = now + rand(12000, 50000);
     else if (now > e.microAt) e.micro = { kind: MICRO_KINDS[Math.floor(Math.random() * MICRO_KINDS.length)], t0: now };
   }
 
@@ -442,6 +442,7 @@ class Office {
     if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return true;
     if (this.blocked.has(key(x, y))) return true;
     if (this.freeSeats.has(key(x, y))) return true; // the chair of an empty desk
+    if (this.bossAt && Math.round(this.bossAt.x / TILE) === x && Math.round(this.bossAt.y / TILE) === y) return true; // you are standing there (3D)
     for (const o of this.emps) {
       if (o === self) continue;
       if (o.seat.tx === x && o.seat.ty === y) return true;
@@ -454,12 +455,23 @@ class Office {
   goToSpot(e, s) {
     if (!s.via) return this.goTo(e, s.tx, s.ty);
     if (e.tx === s.tx && e.ty === s.ty) return true;
+    if (s.group === "stool") { // a stool: from whichever side is nearer
+      let best = null; const soft = this.scene?.build?.soft;
+      for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+        const x = s.tx + dx, y = s.ty + dy;
+        if ((soft && soft.has(key(x, y))) || (this.isBlocked(x, y, e) && !(e.tx === x && e.ty === y)) || !this.goTo(e, x, y)) continue;
+        if (!best || e.path.length < best.path.length) best = { path: e.path, via: [x, y] };
+      }
+      if (best) { e.path = best.path; e.path.push({ tx: s.tx, ty: s.ty }); e.via = best.via; return true; }
+    }
+    e.via = null;
     if (!this.goTo(e, s.via[0], s.via[1])) return false;
     e.path.push({ tx: s.tx, ty: s.ty });
     return true;
   }
 
-  goTo(e, tx, ty) {
+  goTo(e, tx, ty) { return this.findWay(e, tx, ty, this.scene?.build?.soft) || this.findWay(e, tx, ty, null); } // not over chairs and stools, if there is another way
+  findWay(e, tx, ty, avoid) {
     const start = key(e.tx, e.ty);
     const goal = key(tx, ty);
     if (start === goal) { e.path = []; return true; }
@@ -470,7 +482,7 @@ class Office {
       if (key(cx, cy) === goal) break;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = cx + dx, ny = cy + dy, k = key(nx, ny);
-        if (prev.has(k) || (this.isBlocked(nx, ny, e) && k !== goal)) continue;
+        if (prev.has(k) || ((this.isBlocked(nx, ny, e) || (avoid && avoid.has(k))) && k !== goal)) continue;
         prev.set(k, key(cx, cy));
         queue.push([nx, ny]);
       }
@@ -482,7 +494,31 @@ class Office {
       path.push({ tx: x, ty: y });
     }
     e.path = path.reverse();
+    if (this.view3d && this.view3d.on && path.length > 1) e.path = this.straighten(e, path, avoid);
     return true;
+  }
+
+  // In 3D nobody walks along the tiles: straight from corner to corner, with room for the shoulders. px / py: the exact point, tx / ty: the tile it is on.
+  straighten(e, path, avoid) {
+    const R = 0.36, bad = new Map(), last = path[path.length - 1];
+    const shut = (x, y) => { const k = key(x, y); let b = bad.get(k); if (b === undefined) bad.set(k, b = !!(this.isBlocked(x, y, e) || (avoid && avoid.has(k)))); return b; };
+    const clear = (a, b) => {
+      const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.2);
+      for (let i = 1; i < n; i++) {
+        const x = a[0] + (b[0] - a[0]) * i / n, y = a[1] + (b[1] - a[1]) * i / n;
+        for (const dx of [-R, R]) for (const dy of [-R, R]) if (shut(Math.round(x + dx), Math.round(y + dy))) return false;
+      }
+      return true;
+    };
+    const P = [[e.x / TILE, e.y / TILE], ...path.map((q) => [q.tx, q.ty])], out = [];
+    for (let i = 0; i < P.length - 1;) {
+      let j = P.length - 1; while (j > i + 1 && !clear(P[i], P[j])) j--;
+      const [x0, y0] = P[i], [x1, y1] = P[j], n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0)));
+      for (let k = 1; k <= n; k++) { const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n; out.push({ tx: Math.round(x), ty: Math.round(y), px: x, py: y }); }
+      i = j;
+    }
+    out[out.length - 1] = { tx: last.tx, ty: last.ty };
+    return out;
   }
 
   freeSpot(e) {
@@ -500,12 +536,14 @@ class Office {
     this.updateLife(now);
     for (const e of this.emps) {
       if (e.bubble && now > e.bubble.until) e.bubble = null;
+      if (e.say && now > e.say.until) e.say = null;
       if (this.lifeTick(e, now)) continue;
       if (e.path.length) {
         const next = e.path[0];
-        const gx = next.tx * TILE, gy = next.ty * TILE;
+        const gx = (next.px ?? next.tx) * TILE, gy = (next.py ?? next.ty) * TILE;
         const dx = gx - e.x, dy = gy - e.y;
         const dist = Math.hypot(dx, dy);
+        if (this.bossAt && this.waitsForBoss(e, gx, gy, now)) continue;
         const step = (this.walkSpeed || WALK_SPEED) * dt;
         e.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
         if (dist <= step) {
@@ -526,7 +564,7 @@ class Office {
         // idle at the desk: now and then pick up the mug and take a sip
         if (e.anim === "sit") {
           if (e.sipping && now - e.sipping < 2600) e.anim = "sip";
-          else if (e.sipping) { e.sipping = 0; e.sipAt = now + rand(12000, 32000); }
+          else if (e.sipping) { e.sipping = 0; e.sipAt = now + rand(35000, 90000); }
           else if (now > (e.sipAt ?? 0)) { e.sipping = now; e.anim = "sip"; }
         } else e.sipping = 0;
         this.deskLife(e, now);
@@ -547,7 +585,7 @@ class Office {
   arrived(e, now) {
     if (this.atSeat(e)) { e.dir = "down"; e.spot = null; }
     if (e.entering && this.atSeat(e)) { e.entering = false; this.burst(e.x + 16, e.y + 8, 60); e.bubble = { kind: "party", until: now + 4000 }; }
-    e.restUntil = now + rand(8000, 20000);
+    e.restUntil = now + this.stayFor(e);
     this.arrivedExtra(e, now);
   }
 
@@ -562,15 +600,33 @@ class Office {
   celebrate(id) { const e = this.emps.find((x) => x.id === id); if (e) this.burst(e.x + 16, e.y + 8, 60); }
 
   decideIdle(e, now) {
+    if (!e.cup && e.spot && e.cupSpot === e.spot) { e.restUntil = now + 600; return; } // the coffee is still running (lifeTick)
     if (this.tryNap(e, now)) return;
-    const goSpot = this.atSeat(e) ? Math.random() < 0.6 : Math.random() < 0.45;
+    const seat = this.atSeat(e);
+    // an office is not an anthill: only some are up at the same time, the others stay at their desks
+    if (seat && this.emps.filter((o) => o.status === "idle" && !o.meet && !this.atSeat(o)).length >= Math.max(2, Math.ceil(this.emps.length * 0.35))) { e.restUntil = now + rand(12000, 40000); return; }
+    if (seat && Math.random() < 0.22 * TRAIT_LIFE[traitOf(e)].chat && this.visit(e, now)) return;
+    // a coffee every now and then (coffee lovers more often): made at the machine, drunk sitting down (lifeTick)
+    if (seat && now > (e.nextCup ?? (e.nextCup = now + rand(-300000, 300000))) && Math.random() < 0.6) {
+      const s = lifePick(this.spots.filter((x) => ["coffee", "brew"].includes(x.wk) && x.key !== this.bossSpot && !this.emps.some((o) => o !== e && o.spot && o.spot.key === x.key)), null);
+      if (s && this.goToSpot(e, s)) { e.spot = s; e.nextCup = now + rand(300000, 720000) / (traitOf(e) === "coffee" ? 2 : 1); return; }
+    }
+    const goSpot = Math.random() < (seat ? 0.8 : 0.25);
     if (goSpot) {
       const s = this.freeSpot(e);
       if (s && this.goToSpot(e, s)) { e.spot = s; return; }
     }
     e.spot = null;
     this.goTo(e, e.seat.tx, e.seat.ty);
-    e.restUntil = now + rand(8000, 20000);
+    e.restUntil = now + this.stayFor(e);
+  }
+
+  // How long somebody stays where they are: a while at the desk, a moment at the printer, a proper break on the sofa.
+  stayFor(e) {
+    const s = e.spot;
+    if (!s) return rand(35000, 100000);
+    if (s.anim === "sitfree") return rand(45000, 100000);
+    return ["read", "gaze"].includes(s.anim) ? rand(16000, 38000) : rand(9000, 18000);
   }
 
   // ---------- input ----------
@@ -751,7 +807,7 @@ Object.assign(Office.prototype, {
     e.act = null;
     if (a.kind === "chat") {
       if (e.laughing) e.laughing = null;
-      e.chatCool = now + rand(15000, 30000);
+      e.chatCool = now + rand(40000, 90000);
       if (restore && a.path && a.path.length && !e.path.length) e.path = a.path;
       else if (!e.path.length && !e.spot && !this.atSeat(e)) e.restUntil = now + rand(1200, 4500);
       const p = this.emps.find((x) => x.id === a.partner);
@@ -767,11 +823,13 @@ Object.assign(Office.prototype, {
   updateLife(now) {
     if (now - (this.lifeCheck || 0) < 350) return;
     this.lifeCheck = now;
+    if (this.bossAt) this.bossLife(now);
     const ready = this.emps.filter((e) => this.chatReady(e, now));
     for (let i = 0; i < ready.length; i++) {
       for (let j = i + 1; j < ready.length; j++) {
         const a = ready[i], b = ready[j];
-        if (a.act || b.act || Math.hypot(a.x - b.x, a.y - b.y) > 64) continue;
+        const side = !a.path.length && !b.path.length && a.spot && b.spot && a.spot.anim === "sitfree" && a.spot.group === b.spot.group; // on the same sofa, at the same table
+        if (a.act || b.act || Math.hypot(a.x - b.x, a.y - b.y) > (side ? 130 : 64)) continue;
         const p = Math.min(0.9, 0.35 * TRAIT_LIFE[traitOf(a)].chat * TRAIT_LIFE[traitOf(b)].chat);
         if (Math.random() < p) this.startChat(a, b, now);
       }
@@ -782,7 +840,7 @@ Object.assign(Office.prototype, {
     if (e.status !== "idle" || e.meet || e.entering || e.act || e.errand || e.sipping || (e.chatCool || 0) > now) return false;
     if (e.path.length) return true;
     if (this.atSeat(e)) return false;
-    return !e.spot || STAND_ANIMS.includes(e.spot.anim);
+    return !e.spot || STAND_ANIMS.includes(e.spot.anim) || (e.spot.anim === "sitfree" && e.napSpot !== e.spot);
   },
 
   // Picks a conversation from ui.life.convos: not one of the pair's last ~15, nor of the last ones anywhere.
@@ -827,10 +885,13 @@ Object.assign(Office.prototype, {
   startChat(a, b, now, opts = {}) {
     let c = this.convoFor(a, b, opts.laugh);
     if (!c) c = { ev: [0, 1, 0, 1].map((spk, i) => ({ at: 300 + i * 2000, k: "say", spk, txt: "...", ms: 1800 })), i: 0, total: 8600 }; // no content: dots
+    if (this.view3d && this.view3d.on) { const w = this.atSeat(a) || this.atSeat(b) ? 1300 : 700; for (const v of c.ev) v.at += w; c.total += w; } // first they turn to each other, then somebody speaks
     for (const [x, y, lead] of [[a, b, true], [b, a, false]]) {
-      x.act = { kind: "chat", anim: "chat", hold: true, t0: now, until: now + c.total, partner: y.id, path: x.path, lead, convo: c };
+      const sits = this.sitsNow(x); // whoever sits stays seated and only turns their head
+      if (sits) x.sipping = 0;
+      x.act = { kind: "chat", anim: sits || "chat", sits: !!sits, hold: true, t0: now, until: now + c.total, partner: y.id, path: x.path, lead, convo: c };
       x.path = [];
-      x.dir = faceDir(x, y);
+      if (!sits) x.dir = faceDir(x, y);
     }
   },
 
@@ -855,10 +916,13 @@ Object.assign(Office.prototype, {
     if (e.laughing && now > e.laughing.t0 + e.laughing.ms) e.laughing = null;
     if (e.errand) {
       const er = e.errand, v = this.emps.find((x) => x.id === er.victim);
-      if (!v || v.status !== "error" || e.status !== "idle" || now > er.until || e.act) { e.errand = null; e.restUntil = now + rand(800, 2500); }
+      if (!v || (er.visit ? v.status !== "idle" || !this.atSeat(v) : v.status !== "error") || e.status !== "idle" || now > er.until || e.act) { e.errand = null; e.restUntil = now + rand(800, 2500); }
       else if (!e.path.length) {
         e.errand = null;
-        if (e.tx === er.tx && e.ty === er.ty) {
+        if (er.visit) {
+          if (e.tx === er.tx && e.ty === er.ty && !v.act) this.startChat(e, v, now);
+          else e.restUntil = now + rand(800, 2500);
+        } else if (e.tx === er.tx && e.ty === er.ty) {
           const pr = lifePick(lifeStrings().comfortPairs, null), c1 = pr && typeof pr[0] === "string" ? pr[0] : "", c2 = pr && typeof pr[1] === "string" ? pr[1] : "";
           const m1 = c1 ? lifeMs(c1) : 0, m2 = c2 ? lifeMs(c2) : 0;
           e.act = { kind: "pat", anim: "pat", hold: true, t0: now, until: now + Math.max(3000, m1 + m2 + 600), victim: v.id, dir: faceDir(e, v), reply: c2 ? { at: now + m1 + 150, text: c2 } : null };
@@ -877,9 +941,12 @@ Object.assign(Office.prototype, {
     if (a.kind === "chat") {
       const p = this.emps.find((x) => x.id === a.partner);
       if (!p || !p.act || p.act.kind !== "chat" || p.status !== "idle") { this.endAct(e, now); return false; }
-      e.dir = faceDir(e, p);
+      if (!a.sits) e.dir = faceDir(e, p);
       const c = a.convo;
       if (a.lead && c) while (c.i < c.ev.length && now - a.t0 >= c.ev[c.i].at) this.convoStep(e, p, c.ev[c.i++], c, now);
+    } else if (a.kind === "boss") {
+      if (!this.bossAt) { this.endAct(e, now); return false; }
+      if (!a.sits) e.dir = faceDir(e, this.bossAt);
     } else if (a.dir) e.dir = a.dir;
     if (a.kind === "pat" && a.reply && now >= a.reply.at) {
       const v = this.emps.find((x) => x.id === a.victim);
@@ -900,22 +967,36 @@ Object.assign(Office.prototype, {
     }
     if (a || e.errand) return;
     const trait = traitOf(e);
-    if (trait === "coffee" && e.anim === "sit" && e.sipAt - now > 18000) e.sipAt = now + rand(5000, 15000);
+    if (trait === "coffee" && e.anim === "sit" && e.sipAt - now > 45000) e.sipAt = now + rand(18000, 45000);
+    if (this.atSeat(e)) e.cup = null; // the mug is on the desk now
+    // coffee: make one, then sit down somewhere with it
+    if (e.spot && ["coffee", "brew"].includes(e.spot.wk) && !e.cup) {
+      if (e.cupSpot !== e.spot) { e.cupSpot = e.spot; e.cupAt = now + rand(7000, 11000); e.restUntil = Math.max(e.restUntil, e.cupAt + 2000); }
+      else if (now > e.cupAt && !e.say) {
+        e.cup = { t0: now }; e.cupSpot = null;
+        const taken = new Set(this.emps.filter((o) => o !== e && o.spot).map((o) => o.spot.key)), seats = this.spots.filter((s) => (["sofa", "stool"].includes(s.group) || (s.group === "meet" && !this.meetingOn)) && !taken.has(s.key) && s.key !== this.bossSpot);
+        const mate = seats.filter((s) => this.emps.some((o) => o !== e && o.spot && o.spot.group === s.group)), s = Math.random() < 0.85 ? lifePick(mate.length ? mate : seats, null) : null; // rather next to somebody
+        e.spot = null;
+        if (s && this.goToSpot(e, s)) e.spot = s; else this.goTo(e, e.seat.tx, e.seat.ty);
+        return;
+      }
+    } else if (!e.spot) e.cupSpot = null;
     // printer: pick up the page and read it
     if (e.spot && e.spot.wk === "printer" && e.lifeSpot !== e.spot) {
       e.lifeSpot = e.spot;
       if (Math.random() < (trait === "perfectionist" ? 1 : 0.7)) { e.act = { kind: "paper", anim: "paper", dir: "down", t0: now, until: now + rand(5000, 8500), spot: e.spot }; return; }
     }
     if (e.spot === null || e.spot === undefined) e.lifeSpot = null;
-    if (e.lifeAt == null) e.lifeAt = now + rand(6000, 18000);
+    if (e.lifeAt == null) e.lifeAt = now + rand(15000, 80000);
     if (now < e.lifeAt || e.sipping) return;
-    e.lifeAt = now + rand(9000, 24000);
+    e.lifeAt = now + rand(45000, 120000);
     let kind = null;
     if (e.anim === "sit") {
       const opts = [["stretch", 3], ["yawn", 3], ["doze", 2 * dozeChance(e)]];
       let r = Math.random() * opts.reduce((s, o) => s + o[1], 0);
       for (const [k, w] of opts) { r -= w; if (r <= 0) { kind = k; break; } }
-    } else if (e.anim === "sitfree" && Math.random() < 0.6 * dozeChance(e)) kind = "doze";
+    } else if (["stand", "gaze", "sitfree"].includes(e.anim) && !e.path.length && !e.cup && Math.random() < 0.6) { e.ease = { kind: Math.random() < 0.55 ? "stretch" : "yawn", t0: now }; return; } // away from the desk too (3D)
+    else if (e.anim === "sitfree" && !(e.cup && now - e.cup.t0 < 180000) && Math.random() < 0.6 * dozeChance(e)) kind = "doze";
     if (!kind) return;
     const dur = kind === "doze" ? rand(7000, 12000) : kind === "yawn" ? 1900 : 2300;
     e.act = { kind, anim: kind === "doze" && e.anim === "sitfree" ? "dozefree" : kind, t0: now, until: now + dur, spot: e.spot || null };
@@ -926,7 +1007,7 @@ Object.assign(Office.prototype, {
   lifeTalk(e, now) {
     if (e.status !== "idle" || e.meet || e.entering) return;
     const S = lifeStrings();
-    if (e.sayLater && now >= e.sayLater.at) { const s = e.sayLater; e.sayLater = null; if (!e.say) this.say(e, s.text); }
+    if (e.sayLater && now >= e.sayLater.at) { const s = e.sayLater; e.sayLater = null; if (!e.say && !(e.act && e.act.kind === "boss")) this.say(e, s.text); }
     if (e.say || e.act || e.errand || e.path.length || e.sipping) return;
     const sp = e.spot;
     if (!sp) e.spotTalk = null;
@@ -987,11 +1068,84 @@ Object.assign(Office.prototype, {
     if (!e) return;
     const now = performance.now();
     const S = lifeStrings();
-    this.say(e, lifePick((S.lines || {})[traitOf(e)], lifePick(S.click)));
+    if (this.bossAt && S.boss) this.say(e, lifePick(e.status === "idle" ? S.boss.called : S.boss.busy));
+    else this.say(e, lifePick((S.lines || {})[traitOf(e)], lifePick(S.click)));
     if (e.status !== "idle" || e.meet || e.path.length || e.act || e.errand) return;
     const seat = this.atSeat(e);
+    if (this.view3d && this.view3d.on) { const sits = this.sitsNow(e); e.sipping = 0; e.act = { kind: "hi", anim: sits || "chat", hold: true, t0: now, until: now + 1900, greet: now, dir: seat ? "down" : e.dir }; return; }
     if (seat) { e.sipping = 0; e.act = { kind: "hop", anim: "wave", hold: true, t0: now, until: now + 1500, dir: "down" }; }
     else if (!e.spot || e.spot.anim !== "sitfree") e.act = { kind: "hop", anim: "hop", hold: true, t0: now, until: now + 1500, dir: "down" };
+  },
+
+  // The pose of somebody who sits right now ("" = on their feet).
+  sitsNow(e) { return e.path.length ? "" : this.atSeat(e) ? "sit" : e.spot && e.spot.anim === "sitfree" && e.tx === e.spot.tx && e.ty === e.spot.ty ? "sitfree" : ""; },
+
+  // Over to a colleague's desk for a chat.
+  visit(e, now) {
+    const list = shuffled(this.emps.filter((o) => o !== e && o.status === "idle" && !o.meet && !o.act && !o.errand && this.atSeat(o) && (o.chatCool || 0) < now).map((o) => String(o.id))).slice(0, 3);
+    for (const id of list) {
+      const v = this.emps.find((o) => String(o.id) === id);
+      for (const dx of [1, -1]) {
+        const tx = v.seat.tx + dx, ty = v.seat.ty;
+        if (this.isBlocked(tx, ty, e) || !this.goTo(e, tx, ty)) continue;
+        e.spot = null; e.errand = { visit: true, victim: v.id, tx, ty, until: now + 30000 };
+        v.restUntil = Math.max(v.restUntil, now + 20000); // (so that they are still there)
+        return true;
+      }
+    }
+    return false;
+  },
+
+  // ---------- you, walking through the office (3D): this.bossAt = { x, y, sp } in the units of e.x / e.y, or null ----------
+  // You are in somebody's way: they stop, then go round you.
+  waitsForBoss(e, gx, gy, now) {
+    const b = this.bossAt, near = Math.hypot(b.x - e.x, b.y - e.y);
+    if (near > 1.25 * TILE || Math.hypot(b.x - gx, b.y - gy) > 0.8 * TILE || Math.hypot(b.x - gx, b.y - gy) > near) { if (near > 1.6 * TILE) e.bossWait = 0; return false; }
+    if (!e.bossWait) e.bossWait = now;
+    const w = now - e.bossWait;
+    if (w > 900 && w < 4000 && now > (e.bossTry || 0)) {
+      e.bossTry = now + 700;
+      const old = e.path, end = old[old.length - 1], home = [e.tx, e.ty];
+      e.tx = Math.round(e.x / TILE); e.ty = Math.round(e.y / TILE);
+      if ((e.spot ? this.goToSpot(e, e.spot) : this.goTo(e, end.tx, end.ty)) && e.path.length) { e.bossWait = 0; return true; }
+      e.path = old; [e.tx, e.ty] = home;
+    }
+    if (w > 4000) return false; // (nowhere else to go: past you)
+    e.anim = "stand"; e.dir = faceDir(e, b);
+    return true;
+  },
+
+  // Colleagues notice you: a greeting when you come close, a few words when you stay.
+  bossLife(now) {
+    const b = this.bossAt, S = lifeStrings().boss || {}, line = (k, e) => { const d = this.bossDeck || (this.bossDeck = {}); if (!d[k] || !d[k].length) d[k] = shuffled(S[k]); return fillNames(d[k].pop() || "", firstName(e), ""); };
+    if (b.sp > 0.4) this.bossStill = 0; else if (!this.bossStill) this.bossStill = now;
+    const near = this.emps.filter((e) => !e.meet && !e.entering).map((e) => ({ e, d: Math.hypot(e.x - b.x, e.y - b.y) / TILE })).filter((q) => q.d < 3).sort((p, q) => p.d - q.d);
+    const calm = this.bossStill && now - this.bossStill > 1200, first = near.find((q) => q.e.status === "idle" && q.d < (this.bossSpot ? 2.9 : 2) && !q.e.path.length && !(q.e.act && q.e.act.hold && q.e.act.kind !== "boss" && q.e.act.kind !== "hi"));
+    for (const { e, d } of near) {
+      const talking = this.selected === e.id, free = e.status === "idle" && !(e.act && e.act.hold && e.act.kind !== "boss"), asleep = e.act && e.act.kind === "doze";
+      if (d < 2.4 && b.sp < 3.5 && now > (e.bossHi || 0) && now > (this.bossSaid || 0) && e.status !== "error" && e.status !== "sick") {
+        e.bossHi = now + rand(90000, 180000); this.bossSaid = now + 2600; e.bossTalk = { n: 0, at: now + rand(6000, 9000) };
+        if (e.status === "idle" || Math.random() < 0.5) this.say(e, line(asleep ? "woken" : e.status === "idle" ? "greet" : "busy", e));
+        if (free && !e.errand) { const sits = this.sitsNow(e); e.micro = null; e.sipping = 0; e.act = { kind: "boss", anim: sits || "chat", sits: !!sits, hold: true, t0: now, until: now + 1900, greet: now }; }
+        continue;
+      }
+      if (!free || e.errand || asleep) continue;
+      const T = e.bossTalk || (e.bossTalk = { n: 0, at: now + 5000 });
+      if (!(talking || (calm && first && first.e === e && T.n < 4))) continue; // you stopped next to them, or their chat is open
+      const sits = this.sitsNow(e);
+      if (e.act && e.act.kind === "boss") { e.act.until = Math.max(e.act.until, now + 900); e.act.anim = sits || "chat"; e.act.sits = !!sits; }
+      else { e.micro = null; e.sipping = 0; e.act = { kind: "boss", anim: sits || "chat", sits: !!sits, hold: true, t0: now, until: now + 900 }; }
+      e.restUntil = Math.max(e.restUntil, now + 1500);
+      if (!talking && now > T.at && !e.say) { T.n++; T.at = now + rand(8000, 13000); if (T.n < 4) this.say(e, line("small", e)); else this.say(e, line("bye", e)); }
+    }
+    for (const e of this.emps) if (e.bossTalk && e.bossTalk.n >= 4 && Math.hypot(e.x - b.x, e.y - b.y) > 5 * TILE) e.bossTalk = null;
+  },
+
+  // An answer in the chat is also said aloud when you stand in the office: its first sentence.
+  sayAloud(id, text) {
+    const e = this.emps.find((x) => x.id === id); if (!e || !this.bossAt) return;
+    const s = String(text || "").replace(/```[\s\S]*?```/g, " ").replace(/[*_#`>|]+/g, "").replace(/\s+/g, " ").trim(), m = /^.{8,}?[.!?…](?=\s|$)/.exec(s);
+    if (s) this.say(e, m ? m[0] : s, 5200);
   },
 
   // Job finished: victory pose at the desk, nearby idle colleagues applaud.

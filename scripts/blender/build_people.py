@@ -43,6 +43,13 @@ TRIM = {s: trim(s) for s in "mf"}
 for sex in "mf":
     for k, (mu, wt) in BODIES[sex].items():
         SHAPE[sex, k] = B.macro(sex, mu, wt, ideal=.75 if sex == "m" else .9, height=.55 if sex == "m" else .52, cup=.5 if sex == "m" else .85, firm=.75 if sex == "m" else .85) + (TRIM[sex] if sex == "m" or k not in TYPE else trim(sex, TYPE[k]))
+def seat(v, k):
+    """The women's seat: the targets leave it flat and high. Fuller below its middle, a fold under it, less right below the waist."""
+    v = v.copy(); q = v[:NBODY]; y = q[:, 1] - B.joint(v, "pelvis")[1]; hx = B.joint(v, "l-upper-leg")[0] * .86; G = lambda t, m, s: np.exp(-((t - m) / s) ** 2); a = np.abs(q[:, 0])
+    back = np.clip((.030 - q[:, 2]) / .07, 0, 1); back = back * back * (3 - 2 * back); arm = a < .30; d = {"slim": .024, "heavy": .034, "muscular": .034}.get(k, .031)
+    q[:, 2] -= back * arm * (d * G(a, hx, .066) * np.where(y > -.055, G(y, -.055, .066), G(y, -.055, .044)) - .008 * G(y, .060, .035) * G(a, hx * .7, .08) - .006 * G(y, -.150, .030) * G(a, hx, .06))
+    return v
+for k in BODIES["f"]: SHAPE["f", k] = seat(SHAPE["f", k], k)
 M = {s: SHAPE[s, "normal"] for s in "mf"}
 if os.environ.get("DUMP"): [np.save(os.environ["DUMP"] + f"/v_{s}.npy", M[s]) for s in "mf"]    # (for measuring the landmarks of the bare head, see faces.py)
 

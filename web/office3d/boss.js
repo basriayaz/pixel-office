@@ -33,7 +33,7 @@ export class Boss {
     if (!this.told && typeof toast === "function") { this.told = true; if (!this.coarse) toast(say("hint")); }
   }
   leave() {
-    if (!this.on) return; const v = this.v; this.on = false; this.free(); if (document.pointerLockElement === v.hud) document.exitPointerLock(); document.body.classList.remove("boss-in", "boss-eyes"); this.body.root.removeFromParent(); this.held.clear();
+    if (!this.on) return; const v = this.v; this.on = false; v.o.bossAt = null; this.free(); if (document.pointerLockElement === v.hud) document.exitPointerLock(); document.body.classList.remove("boss-in", "boss-eyes"); this.body.root.removeFromParent(); this.held.clear();
     if (this.walls) { this.walls.removeFromParent(); dispose(this.walls); this.walls = null; } v.cam.fov = 26; v.cam.near = .5; v.cam.updateProjectionMatrix(); this.closeLook(); this.tell(); v.nudge();
   }
   free() { if (this.v.o.bossSpot) this.v.o.bossSpot = null; this.seat = null; }
@@ -109,7 +109,8 @@ export class Boss {
   /** How far the camera can go back from p before a wall is in the way. */
   clear(p, d, far) {
     let k = far; const cut = (t) => { if (t >= 0 && t < k) k = t; }; for (const [i, a, b] of [["x", .12, 29.88], ["y", .12, WALL_H - .12], ["z", 2.12, 16.92]]) { if (d[i] < -1e-6) cut((a - p[i]) / d[i]); else if (d[i] > 1e-6) cut((b - p[i]) / d[i]); }
-    for (const b of this.solids()) { if (b[4] < 1.6) continue; let t0 = 0, t1 = k; for (const [i, a, c] of [["x", b[0] - .1, b[2] + .1], ["z", b[1] - .1, b[3] + .1], ["y", 0, b[4] + .06]]) { if (abs(d[i]) < 1e-6) { if (p[i] < a || p[i] > c) { t1 = -1; break; } continue; } const u = (a - p[i]) / d[i], w = (c - p[i]) / d[i]; t0 = max(t0, min(u, w)); t1 = min(t1, max(u, w)); } if (t1 > t0 && t0 > 0) cut(t0); }
+    const over = this.over ||= POLayout.DOORS.map(([x, y]) => [x + (x === 7 || x === 22 ? .3 : 0), y + (x === 7 || x === 22 ? 0 : .3), x + (x === 7 || x === 22 ? .7 : 1), y + (x === 7 || x === 22 ? 1 : .7), 2.35, 1.9]); // the beams over the doors
+    for (const b of [...this.solids(), ...over]) { if (b[4] < 1.6) continue; let t0 = 0, t1 = k; for (const [i, a, c] of [["x", b[0] - .1, b[2] + .1], ["z", b[1] - .1, b[3] + .1], ["y", b[5] || 0, b[4] + .06]]) { if (abs(d[i]) < 1e-6) { if (p[i] < a || p[i] > c) { t1 = -1; break; } continue; } const u = (a - p[i]) / d[i], w = (c - p[i]) / d[i]; t0 = max(t0, min(u, w)); t1 = min(t1, max(u, w)); } if (t1 > t0 && t0 > 0) cut(t0); }
     return max(.12, k - .06);
   }
 
@@ -156,16 +157,18 @@ export class Boss {
       if (this.sp > .25) this.idle = 0; o.duck = this.duck;
     }
     const q = this.seat, kind = q ? q.kind || "desk" : "desk", root = this.body.root; let nearT = false; if (q && kind === "meet") { const [a, b] = STEP[q.dir]; nearT = v.o.blocked.has(q.tx + a + "," + (q.ty + b)); }
+    v.o.bossAt = { x: (this.x - .5) * 32, y: (this.z - .5) * 32, sp: this.act ? 0 : this.sp };
     root.position.set(this.x, this.y, this.z); root.rotation.y = this.yaw; const P = pose(this.M, { t, seed: 77, walk: 0, seat: SEAT[kind], seatKind: kind, near: nearT, sipT: 1200, col: this.col, still: false, lift: this.y, ...o });
     // the head turns to where one looks, as far as a neck goes
-    const hy = turn(this.cy - this.yaw); P.look = abs(hy) < 1.9 && !this.emote && !(q && q.anim === "read") ? [clamp(hy, -1, 1), clamp(this.cp - .1, -.45, .5)] : null; this.body.apply(P, dt); this.camera(dt); const T0 = performance.now(); if (!(T0 - this.asked < 120)) { this.asked = T0; this.target = this.act ? null : this.find(); this.tell(); }
+    let hy = turn(this.cy - this.yaw); const mate = q && v.o.emps.find((e) => e.act && e.act.kind === "boss" && e.say && this.near(v.people.get(e.id)?.pos, 3.2)); if (mate) { const m = v.people.get(mate.id).pos; hy = clamp(turn(atan2(m[0] - this.x, m[1] - this.z) - this.yaw), -1.3, 1.3); } P.look = abs(hy) < 1.9 && !this.emote && !(q && q.anim === "read") ? [clamp(hy, -1, 1), clamp(this.cp - .1, -.45, .5)] : null; this.body.apply(P, dt); this.camera(dt); const T0 = performance.now(); if (!(T0 - this.asked < 120)) { this.asked = T0; this.target = this.act ? null : this.find(); this.tell(); }
   }
   stride(v, dt, acc = 0) { const s = max(.3, v); this.ph += s * dt / (strideOf(this.M.hip, s, 77) * this.M.step); return { anim: "walk", ph: this.ph, v: s, turn: clamp(this.rv || 0, -7, 7), acc: clamp(acc, -8, 8), run: clamp((s - 2.9) / 1.7, 0, 1) }; }
   camera(dt) {
     const c = this.v.cam, h = this._h ||= new T.Vector3(), d = this._d ||= new T.Vector3(), eyes = this.eyes, hidden = eyes || this.d < .5; document.body.classList.toggle("boss-eyes", eyes);
     const f = this._f ||= new T.Vector3(); f.set(sin(this.cy) * cos(this.cp), -sin(this.cp), cos(this.cy) * cos(this.cp)); this.body.at("head", h); this.hy = ease(this.hy ?? h.y, h.y, dt, eyes ? 30 : 14); for (const m of this.body.body.children) if (m.isMesh) { if (hidden) m.visible = false; else if (this.hid) this.body.show(); } if (this.body.gear) this.body.gear.visible = !hidden; this.hid = hidden;
     if (eyes) { c.position.set(h.x + sin(this.yaw) * .11, this.hy + .09, h.z + cos(this.yaw) * .11); const [x, z] = [clamp(c.position.x, .12, 29.88), clamp(c.position.z, 2.12, 16.92)]; c.position.x = x; c.position.z = z; h.copy(c.position).add(f); c.lookAt(h); return; }
-    const side = .34 * clamp(this.dist / 2.4, .3, 1); h.set(this.x, this.hy + .10, this.z); d.set(-cos(this.cy), 0, sin(this.cy)); h.addScaledVector(d, min(side, this.clear(h, d, side + .1))); d.copy(f).negate(); const far = this.clear(h, d, this.dist); this.d = far < this.d ? ease(this.d, far, dt, 30) : ease(this.d, far, dt, 5); if (this.d > far) this.d = far; c.position.copy(h).addScaledVector(d, this.d); h.add(f); c.lookAt(h);
+    const chat = !this.act && this.sp < .3 && this.v.o.emps.some((e) => e.act && e.act.kind === "boss" && this.near(this.v.people.get(e.id)?.pos, 2.6)); this.tk = ease(this.tk || 0, chat ? 1 : 0, dt, 2.2); // over the shoulder while you talk to somebody
+    const side = .34 * clamp(this.dist / 2.4, .3, 1) + .30 * this.tk, back = this.dist * (1 - .24 * this.tk); h.set(this.x, this.hy + .10, this.z); d.set(-cos(this.cy), 0, sin(this.cy)); h.addScaledVector(d, min(side, this.clear(h, d, side + .1))); d.copy(f).negate(); const far = this.clear(h, d, back); this.d = far < this.d ? ease(this.d, far, dt, 30) : ease(this.d, far, dt, 5); if (this.d > far) this.d = far; c.position.copy(h).addScaledVector(d, this.d); h.add(f); c.lookAt(h);
   }
 
   // ---------- on the screen ----------

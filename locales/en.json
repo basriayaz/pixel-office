@@ -4033,6 +4033,71 @@
           "Let's wonder together.",
           "Once upon a time in an office..."
         ]
+      },
+      "boss": {
+        "greet": [
+          "Welcome, boss!",
+          "Morning, boss.",
+          "Hey boss, how are you?",
+          "Look who's here!",
+          "Hi, good to see you.",
+          "Hello boss.",
+          "The boss is here, look busy.",
+          "Hi! Need anything?",
+          "Yes, boss?",
+          "You seem in a good mood today.",
+          "Welcome. Would you like a coffee?",
+          "Hey, everything's on track."
+        ],
+        "busy": [
+          "Hi, let me finish this first.",
+          "Hey boss, in the middle of it.",
+          "Nearly there.",
+          "Working on it right now.",
+          "One second, let me save.",
+          "Hi! Ready soon.",
+          "Don't worry, it'll be on time.",
+          "Don't stop me, I'm in the zone."
+        ],
+        "woken": [
+          "I wasn't asleep! Just resting my eyes.",
+          "Huh? I'm here, I'm here!",
+          "Me? I was only thinking.",
+          "I was just waking up."
+        ],
+        "small": [
+          "Got any work for me?",
+          "I'm free right now, if you like.",
+          "It's quiet in the office today.",
+          "The coffee machine is moody again.",
+          "Last week's job came out well, right?",
+          "A plant would look good on that desk.",
+          "When is the next meeting?",
+          "Isn't the AC a bit cold?",
+          "I have an idea. Want to hear it?",
+          "The team is doing well today.",
+          "Are we going out for lunch?",
+          "I'm learning something new these days.",
+          "The view is nice from here.",
+          "We might finish early today."
+        ],
+        "bye": [
+          "I'd better get back to work, boss.",
+          "Anyway, I won't keep you.",
+          "I'm here if you need me.",
+          "Talk later, boss.",
+          "Have a good one!"
+        ],
+        "called": [
+          "Yes, boss?",
+          "I'm listening.",
+          "What do you need?",
+          "Sure, let's talk.",
+          "Ready when you are.",
+          "Go ahead, I'm taking notes.",
+          "Right here, boss.",
+          "How can I help?"
+        ]
       }
     },
     "strip": {
@@ -4344,6 +4409,14 @@
       "boots": "Boots",
       "heels": "Heels",
       "customColor": "Custom color",
+      "form": "Face details",
+      "tall": "Height",
+      "jaw": "Jaw",
+      "chinShape": "Chin",
+      "cheeks": "Cheeks",
+      "nose": "Nose",
+      "lips": "Lips",
+      "lids": "Eye opening",
       "eyes": "Eye color",
       "stubble": "Stubble",
       "mustache": "Mustache",

@@ -208,8 +208,7 @@ SC = np.where(earv, 0, SC); SCs = np.clip(spread(SC, 2) * 1.5 - .25, 0, 1); SCs[
 _s = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1); SCs = SCs * (1 - _s(Vm[:, 2], eye[2] - .055, eye[2] - .040) * (1 - _s(Vm[:, 1], eye[1] + .052 + 5 * gx ** 2, eye[1] + .068 + 5 * gx ** 2)) * _s(-gx, -.068, -.060))   # the hairline on the forehead
 SCs = np.maximum(SCs, headv * ~earv * _s(-Vm[:, 2], -eye[2] + .046, -eye[2] + .054) * _s(Vm[:, 1], eye[1] - .026, eye[1] - .016) * np.where(Vm[:, 2] < eye[2] - .078, _s(Vm[:, 1], eye[1] - .004, eye[1] + .004), 1)); SCs[earv] = 0   # above and in front of the ears
 fur("buzz", SCs, "m", "hair")
-yy = Vm[:, 1]; bald = SCs * np.clip((eye[1] + .068 - yy) / .02, 0, 1); bald = bald * np.clip((eye[2] - .034 - Vm[:, 2]) / .014, 0, 1); fur("balding", bald, "m", "hair")
-fur("mohawk", SCs * np.clip((.026 - gx) / .008, 0, 1), "m", "hair")
+yy = Vm[:, 1]; bald = SCs * np.clip((eye[1] + .068 - yy) / .02, 0, 1); bald = bald * np.clip((eye[2] - .034 - Vm[:, 2]) / .014, 0, 1); fur("balding", spread(bald, 3), "m", "hair")
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hair.py")).read())
 dy = yy - mouth[1]; dz = Vm[:, 2] - mouth[2]; sm = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1)
 lip = np.exp(-((gx / .027) ** 4 + ((dy) / .0085) ** 4)); front = headv & (Vm[:, 2] > eye[2] - .085) & ~earv
@@ -221,6 +220,24 @@ nk = np.clip(1.15 - spread(earv, 2) * 3, 0, 1); full = np.clip(np.maximum(np.max
 chin = front * np.exp(-((gx / .021) ** 6)) * sm(-dy, .012, .017) * (1 - lip) * sm(yy, mouth[1] - .068, mouth[1] - .055)
 gt = np.clip(np.maximum(np.maximum(chin, stache), front * np.exp(-(((gx - .029) / .0065) ** 2)) * sm(dy, -.03, -.02) * (1 - sm(dy, .006, .014))), 0, 1)
 for n, d in (("stubble", full), ("full", full), ("mustache", stache), ("chin", chin), ("goatee", gt)): fur(n, d, "m", "beard", face=True)
+def beard(name, dens, n, size):
+    """Short locks over the ground layer: down along the cheeks, forwards at the chin, to both sides under the nose. size(p): length."""
+    s = Style("m", 11); s.dim = .45; roots = []; tri = [(f[0], f[i], f[i + 1]) for (f, _), g in zip(B.faces, B.group) if g == "body" and max(dens[f]) > .2 for i in range(1, len(f) - 1)]
+    ar = np.array([np.linalg.norm(np.cross(Vm[b] - Vm[a], Vm[c] - Vm[a])) for a, b, c in tri]); ar = np.cumsum(ar / ar.sum()); cand = []; Nm = NOR["m"]
+    while len(cand) < n * 7:
+        t = tri[min(len(tri) - 1, int(np.searchsorted(ar, hr.random())))]; a, b = hr.random(2); a, b = (a, b) if a + b < 1 else (1 - a, 1 - b); w = np.array([1 - a - b, a, b]); d = float(w @ dens[list(t)])
+        q = w @ Vm[list(t)] - mouth
+        if d > .30 + .45 * hr.random() and not (abs(q[0]) < .036 and -.012 < q[1] < .0055): cand.append((w @ Vm[list(t)], unit(w @ Nm[list(t)]), t[int(np.argmax(w))], d))
+    C = np.array([c[0] for c in cand]); far = np.full(len(C), 9.); i = 0
+    for _ in range(n):   # evenly spread
+        p, nn, vi, d = cand[i]; far = np.minimum(far, np.linalg.norm(C - p, axis=1)); i = int(np.argmax(far * (1 + hr.random(len(far)) * .3)))
+        up = p[1] - mouth[1]; x = p[0]; st = float(sm(up, .003, .009)) * float(sm(-abs(x), -.040, -.030)); ch = float(sm(-abs(x), -.030, -.012)) * float(sm(-up, .008, .020))
+        g = np.array([.12 * np.sign(x), -1., -.10]) * (1 - st) + np.array([math.copysign(.95, x) if abs(x) > .003 else hr.normal() * .5, -.50, .0]) * st + np.array([0, -.1, .55]) * ch + hr.normal(size=3) * .30; g = unit(g - nn * (g @ nn))
+        L = size(p, st, ch) * hr.uniform(.75, 1.2) * (.55 + .45 * min(1., d * 1.1)); dr = unit(nn * .42 + g); P = [p + nn * .0004]
+        for k in range(5): P.append(P[-1] + dr * L / 5); dr = unit(dr + g * .30 + np.array([0, -.10, 0]) - nn * .05)
+        m = len(s.V); s.card(np.array(P), pick(["wisp", "short", "wisp", "fly"]), hr.uniform(.0038, .0062), 2, 1, v=(.25, 1.), fade=.25, tt=(.30, .80), rnd=.5 + hr.normal() * .12, taper=(1., .8, .12), round=.3, keep=0); roots += [vi] * (len(s.V) - m)
+    s.done(name, roots=roots, slot="beard", face=True)
+beard("fullc.m", full, 1150, lambda p, st, ch: .0105 + .0080 * ch - .0025 * st); beard("goateec.m", gt, 420, lambda p, st, ch: .0095 + .0070 * ch); beard("chinc.m", chin, 240, lambda p, st, ch: .0110 + .0080 * ch); beard("mustachec.m", stache, 260, lambda p, st, ch: .0085)
 
 # ---------- glasses ----------
 p = cloth("spamrakuen_tbm_glasses_frames_01"); p.slot = [SI["frame"]] * len(p.faces); add("glasses", p, None, mat="glasses", bone="head")
@@ -331,7 +348,7 @@ UNITS = dict(blink=fu("eyeBlinkLeft", "eyeBlinkRight"), jaw=fu("jawOpen"), smile
     inner=fu("browInnerUp"), browL=fu("browOuterUpLeft"), browR=fu("browOuterUpRight"), lidd=fu("eyeLookDownLeft", "eyeLookDownRight"), sneer=fu("noseSneerLeft", "noseSneerRight"), puff=fu("cheekPuff"), shut=fu("mouthClose"), low=fu("mouthLowerDownLeft", "mouthLowerDownRight"))
 
 # ---------- skins ----------
-if ONLY != "notex":
+if ONLY != "notex" or os.environ.get("SKINS"):
     from mathutils import noise as _n
     fidx = [i for i, g in enumerate(B.group) if g == "body"]; scalpv = np.clip(spread(SC, 3) * 2.4, 0, 1); 
     def patch(test): return raster(B.vt, [B.faces[i][1] for i in fidx], [1 if test(B.faces[i][0]) else 0 for i in fidx], 2048) == 1
@@ -341,10 +358,12 @@ if ONLY != "notex":
     chest = patch(lambda f: max(Vm[f, 1]) < Jm("neck")[1] - .08 and min(Vm[f, 1]) > Jm("spine-3")[1] and max(np.abs(Vm[f, 0])) < .19); groin = patch(lambda f: max(Vm[f, 1]) < Jm("pelvis")[1] + .05 and min(Vm[f, 1]) > Jm("l-upper-leg")[1] - .14 and max(np.abs(Vm[f, 0])) < .17)
     plain = np.maximum(hairm, blur((chest | groin).astype(np.float32)[..., None], 14))
     facem = patch(lambda f: W[f[0], BONES.index("head")] > .9 and Vm[f[0], 2] > eye[2] - .03 and abs(Vm[f[0], 0]) < .04 and eye[1] + .028 < Vm[f[0], 1] < eye[1] + .045)
+    legm = blur(patch(lambda f: max(Vm[f, 1]) < Jm("l-upper-leg")[1] + .02 and min(Vm[f, 1]) > Jm("l-ankle")[1] - .03 and max(np.abs(Vm[f, 0])) < .30).astype(np.float32)[..., None], 26)
     for nm, src in (("skin_m", "young_caucasian_male"), ("skin_f", "young_caucasian_female"), ("skind_m", "young_african_male"), ("skind_f", "young_african_female")):
         a = load(glob.glob(f"{SRC}/*/skins/{src}/*diffuse*.png")[0])[..., :3]; a = resize(a, 2048)
         if nm == "skin_f": a = a * .74 + resize(load(glob.glob(f"{SRC}/*/skins/toigo_light_skin_with_natural_makeup/*diffuse*.png")[0])[..., :3], 2048) * .26   # a hint of colour on lips and cheeks
         mean = np.median(a[facem], 0); wide = blur(a * (1 - plain) + mean * plain, 60); g = rng.normal(0, .012, a.shape[:2]).astype(np.float32)[..., None]
+        a = a + ((mean * .985 - wide) * .78 + (blur(a, 14) - wide) * -.62) * legm * (1 - plain)   # the legs are no redder than the rest, and the knees not sore
         a = a * (1 - plain) + (wide * .4 + mean * .6 + g) * plain; save(nm, a, 80); lin = np.where(mean <= .04045, mean / 12.92, ((mean + .055) / 1.055) ** 2.4); texs[nm] = dict(n=False, mean=[round(float(x), 4) for x in lin])
     json.dump({k: v for k, v in texs.items() if k.startswith("skin")}, open(SRC + "/skins.tmp.json", "w"))
     # fur: thin round dots, each a hair seen from above, each with its own height

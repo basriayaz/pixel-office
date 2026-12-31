@@ -224,6 +224,7 @@ function handle(m) {
     case "message":
       e.messages.push(m.message);
       if (current && m.message.role === "activity" && m.message.kind) office.setTool(m.id, m.message.kind);
+      if (current && m.message.role === "assistant") office.sayAloud(m.id, m.message.text);
       if (selected) {
         endStream();
         appendMessage(e, m.message);

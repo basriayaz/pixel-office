@@ -2,7 +2,7 @@
 # blender -b ~/Documents/Arellah/Arellah.blend --factory-startup -P export.py
 import bpy, bmesh, os, time, numpy as np
 t0=time.time(); OUT=os.path.expanduser("~/Documents/Arellah/tarayici/"); sc=bpy.data.scenes["Arellah"]; bpy.context.window_manager.windows[0].scene=sc; vl=sc.view_layers[0]; arm=sc.objects["Armature"]
-KEEP=["V_Open","V_Explosive","V_Dental_Lip","V_Tight_O","V_Wide","V_Affricate","Brow_Raise_Inner_L","Brow_Raise_Inner_R","Brow_Raise_Outer_L","Brow_Raise_Outer_R","Brow_Drop_L","Brow_Drop_R","Eye_Blink_L","Eye_Blink_R","Eye_Squint_L","Eye_Squint_R","Mouth_Smile_L","Mouth_Smile_R","Jaw_Open"]
+KEEP=["V_Open","V_Explosive","V_Dental_Lip","V_Tight_O","V_Wide","V_Affricate","Brow_Raise_Inner_L","Brow_Raise_Inner_R","Brow_Raise_Outer_L","Brow_Raise_Outer_R","Brow_Drop_L","Brow_Drop_R","Eye_Blink_L","Eye_Blink_R","Eye_Squint_L","Eye_Squint_R","Mouth_Smile_L","Mouth_Smile_R","Jaw_Open","V_Tight","V_Lip_Open","V_Tongue_up","V_Tongue_Raise","Mouth_Shrug_Lower"]+[n+s for n in("Brow_Compress","Eye_Wide","Nose_Sneer","Cheek_Raise","Cheek_Puff","Mouth_Frown","Mouth_Stretch","Mouth_Press","Mouth_Dimple","Mouth_Up_Upper","Mouth_Down_Lower") for s in("_L","_R")]
 for o in list(bpy.data.objects):
     if o.name not in sc.objects or o.hide_render or o.type not in("MESH","ARMATURE") or (o.type=="MESH" and not len(o.data.vertices)): bpy.data.objects.remove(o)
 def active(o,also=()):

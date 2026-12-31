@@ -1,5 +1,7 @@
 # Arellah
 
+Decisions, current state and what comes next (in Turkish): [docs/ARELLAH.md](../../../docs/ARELLAH.md).
+
 Clothes and motion for the Arellah figure, made in Blender 5.2.
 
 The model, the Mixamo clips and every `.blend` stay out of this repository: they are licensed for personal use.
@@ -32,3 +34,15 @@ The page is served from `~/Documents/Arellah/tarayici`, which also holds the mod
     cd ~/Documents/Arellah/tarayici && python3 -m http.server 4810 --bind 127.0.0.1
 
 The model, the Mixamo clips and the exported `.glb` stay out of the repository.
+
+## In the office (a copy)
+
+`office/setup.sh` builds `~/Documents/Arellah/ofis`, a copy of the office with one Arellah woman (`office/arellah.js`); the office in the repository is only read. The office still computes its own unseen body and her 101 bones follow it, hands and feet to the same places. Start it with its own data folder:
+
+    cd ~/Documents/Arellah/ofis && PIXEL_OFFICE_HOME=~/Documents/Arellah/ofis-veri node bin/pixel-office.js --global --no-open --port 4799
+
+She is kept typing for the trial; `window.AR_FREE = 1` in the console lets her live her office life.
+
+"Ofise gir" walks as her. Walking and waiting are the Mixamo recordings, fitted to the office's steps; sitting, typing, running, ducking and jumping are the office's own. M switches the recordings off and on to compare.
+
+"Yüz ve konuşma" (`office/talk.js`) opens a close-up: eight looks, and a sentence she says with the mouth of each letter, timed by the word events of this computer's own Turkish voice. `web/export.py` keeps 27 more face shapes for this (glb 10.9 MB).

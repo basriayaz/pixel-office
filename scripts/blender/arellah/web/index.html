@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Arellah tarayıcı denemesi</title>
+<style>
+html,body{margin:0;height:100%;background:#59626a;overflow:hidden;font:14px/1.4 system-ui,sans-serif;color:#eef1f3}
+canvas{display:block}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:12px;display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;background:#1d2327e6}
+#bar div{display:flex;gap:6px;align-items:center}
+button{font:inherit;color:inherit;background:#38424a;border:1px solid #55626c;border-radius:6px;padding:7px 12px;cursor:pointer}
+button:hover{background:#46525c}button[aria-pressed=true]{background:#e9edf0;color:#1d2327;border-color:#e9edf0}
+button:focus-visible{outline:2px solid #9fd0ff;outline-offset:2px}
+#info{position:fixed;left:12px;top:12px;background:#1d2327cc;padding:8px 12px;border-radius:6px;font-variant-numeric:tabular-nums;white-space:pre-line}
+</style>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script></head>
+<body><div id="info">Yükleniyor…</div>
+<div id="bar"><div id="clips"></div><div id="view"></div><div id="faces"></div><div id="count"></div></div>
+<script type="module">
+import * as T from "three"; import {OrbitControls} from "three/addons/controls/OrbitControls.js"; import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js"; import {clone} from "three/addons/utils/SkeletonUtils.js"; import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
+import {WOMEN,woman} from "./faces.js";
+const t0=performance.now(), info=document.getElementById("info");
+const R=new T.WebGLRenderer({antialias:true}); R.setPixelRatio(Math.min(devicePixelRatio,2)); R.toneMapping=T.AgXToneMapping; R.toneMappingExposure=1.05; R.shadowMap.enabled=true; R.shadowMap.type=T.PCFShadowMap; document.body.prepend(R.domElement);
+const S=new T.Scene(); S.background=new T.Color("#59626a"); S.fog=new T.Fog("#59626a",16,26); S.environment=new T.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture; S.environmentIntensity=.32;
+const cam=new T.PerspectiveCamera(28,1,.05,60), ctl=new OrbitControls(cam,R.domElement); ctl.enableDamping=true; ctl.maxPolarAngle=1.6;
+const key=new T.DirectionalLight("#fff1e2",3.1); key.position.set(-2.2,3.6,3.2); key.castShadow=true; key.shadow.mapSize.set(2048,2048); key.shadow.bias=-.0004; key.shadow.normalBias=.012; key.shadow.radius=4; S.add(key,key.target);
+const rim=new T.DirectionalLight("#cfe2ff",1.6); rim.position.set(2.5,2.6,-3); S.add(rim);
+const floor=new T.Mesh(new T.CircleGeometry(30,64),new T.MeshStandardMaterial({color:"#59626a",roughness:.95})); floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; S.add(floor);
+const CL=[["yuruyus","Yürü"],["bekleme","Bekle"],["konusma","Konuş"],["oturma","Otur"],["yazma","Yazı yaz"]], VW={boy:["Boydan",[-1.5,1.25,5.2],[0,.9,0]],yuz:["Yüz",[-.42,1.68,1.75],[0,1.63,.02]],yan:["Yandan",[-5.4,1.1,.4],[0,.9,0]],arka:["Arkadan",[1.6,1.3,-5.1],[0,.9,0]]};
+let base,clips,people=[],clip="yuruyus",size=0,tris=0;
+function look(m){ const n=m.name; m.envMapIntensity=1;
+  if(/^(Hair_Transparency|Female_Angled_Transparency)/.test(n)){ m.transparent=false; m.alphaTest=.6; m.side=T.DoubleSide; m.roughness=.62; m.depthWrite=true; m.normalMap=null; m.color.setScalar(.8); }
+  else if(/Eyelash|Base_Transparency|Scalp/.test(n)){ m.transparent=true; m.depthWrite=false; m.alphaTest=0; m.roughness=.8; }
+  else if(/^Std_Skin|Nails/.test(n)) m.roughness=.52;
+  else if(/^Std_(Eye|Cornea)_/.test(n)) m.roughness=.12;
+  else if(/^W_/.test(n)){ m.side=T.DoubleSide; }
+  for(const k of ["map","normalMap"]) if(m[k]) m[k].anisotropy=8; }
+const wood=new T.MeshStandardMaterial({color:"#a58a6c",roughness:.7}), dark=new T.MeshStandardMaterial({color:"#3b4349",roughness:.8});
+function box(w,h,d,m,y,z){ const b=new T.Mesh(new T.BoxGeometry(w,h,d),m); b.position.set(0,y,z); b.castShadow=b.receiveShadow=true; return b; }
+class Person{
+  constructor(x,z,src=base){ this.g=new T.Group(); this.g.position.set(x,0,z); const b=clone(src); this.b=b; this.g.add(b); this.mix=new T.AnimationMixer(b); this.act=Object.fromEntries(clips.map(c=>[c.name,this.mix.clipAction(c)])); this.faces=[]; this.jaw=b.getObjectByName("CC_Base_JawRoot"); this.jaw0=this.jaw.quaternion.clone(); b.traverse(o=>{ if(o.morphTargetDictionary) this.faces.push(o); }); this.next=1+Math.random()*3; this.t=0; this.seat=new T.Group(); this.g.add(this.seat); S.add(this.g); }
+  play(n){ const a=this.act[n]; if(this.cur===a) return; a.reset().play(); a.time=people.length>1?Math.random()*a.getClip().duration:0; if(this.cur&&this.cur!==a) a.crossFadeFrom(this.cur,.35); this.cur=a; this.seat.clear(); const p=PR[n]; if(p){ this.seat.add(box(.46,.05,.44,dark,p.seat-.025,p.sz),box(.06,p.seat-.05,.06,dark,(p.seat-.05)/2,p.sz)); if(p.desk) this.seat.add(box(1.2,.03,.55,wood,p.desk-.015,p.dz),box(.04,p.desk-.03,.5,wood,(p.desk-.03)/2,p.dz)); } }
+  face(k,v){ for(const f of this.faces){ const i=f.morphTargetDictionary[k]; if(i!==undefined) f.morphTargetInfluences[i]=v; } }
+  mouth(a){ this.face("Jaw_Open",a); this.jaw.quaternion.copy(this.jaw0); this.jaw.rotateZ(a*.42); } // skin by shape, lower teeth and tongue by bone, always from rest
+  tick(dt){ this.mix.update(dt); this.t+=dt; let b=0; if(this.t>this.next){ const u=(this.t-this.next)/.2; b=u<1?Math.sin(Math.PI*u):0; if(u>=1){ this.t=0; this.next=2+Math.random()*3.5; } } for(const s of "LR"){ this.face("Eye_Blink_"+s,b); this.face("Mouth_Smile_"+s,.4); this.face("Eye_Squint_"+s,.12*(1-b)); }
+    const j=this.cur===this.act.konusma?Math.max(0,Math.sin(this.mix.time*11)*.5+Math.sin(this.mix.time*7.3)*.5):0; this.mouth(j*.42); this.face("V_Wide",j*.25); }
+}
+const PR={};
+function props(){ const p=new Person(0,0), v=new T.Vector3(), at=n=>p.b.getObjectByName(n).getWorldPosition(v).clone(); for(const n of ["oturma","yazma"]){ p.mix.stopAllAction(); p.act[n].reset().play(); p.act[n].time=2; p.mix.update(0); S.updateMatrixWorld(true); const h=at("CC_Base_Hip"), a=at("CC_Base_L_Hand"), b=at("CC_Base_R_Hand"); PR[n]={seat:h.y-.115,sz:h.z-.03,...(n==="yazma"&&{desk:Math.min(a.y,b.y)-.055,dz:(a.z+b.z)/2+.2})}; } p.mix.stopAllAction(); S.remove(p.g); }
+function crowd(n){ for(const p of people) S.remove(p.g); people=[]; const c=n>5?5:n; for(let i=0;i<n;i++) people.push(new Person((i%c-(Math.min(n,c)-1)/2)*1.25,-Math.floor(i/c)*1.9,n>1?cast(i%4):base)); people.forEach((p,i)=>p.play(n>1?CL[i%5][0]:clip)); const w=n>1?5:2; Object.assign(key.shadow.camera,{left:-w,right:w,top:w,bottom:-w,near:.5,far:14}); key.shadow.camera.updateProjectionMatrix(); view(n>1?"kalabalik":"boy"); press("count",n); if(n>1) press("clips",""); else press("clips",clip); }
+const made={}; function cast(i,plain=false){ return made[i+"/"+plain]??=woman(base,WOMEN[i],plain); }
+let same=false; function faces(k){ for(const p of people) S.remove(p.g); people=[]; const l=k==="hepsi"?[0,1,2,3]:[k]; l.forEach((i,j)=>{ const p=new Person((j-(l.length-1)/2)*.47,0,cast(i,same)); people.push(p); p.play("bekleme"); p.cur.time=.5; }); const w=l.length>1?2.4:1.6; Object.assign(key.shadow.camera,{left:-w,right:w,top:w,bottom:-w,near:.5,far:14}); key.shadow.camera.updateProjectionMatrix(); const n=l.length>1; ctl.target.set(0,n?1.5:1.63,.02); cam.position.set(n?0:-.42,n?1.56:1.68,n?Math.max(2.7,3.8/cam.aspect):1.75*Math.max(1,.75/cam.aspect)); ctl.update(); press("faces",k); press("clips","bekleme"); press("count",""); press("view",""); }
+function view(k){ press("faces",""); const [,p,t]=VW[k]||["",[-3.4,2.3,10.5],[0,.75,-.8]]; ctl.target.set(...t); cam.position.set(...p).sub(ctl.target).multiplyScalar(k==="kalabalik"?Math.max(1,1.35/cam.aspect):Math.max(1,.75/cam.aspect)).add(ctl.target); ctl.update(); press("view",k); }
+function press(id,v){ for(const b of document.getElementById(id).children) b.setAttribute("aria-pressed",b.dataset.v===String(v)); }
+function btn(id,v,label,f){ const b=document.createElement("button"); b.textContent=label; b.dataset.v=v; b.onclick=f; document.getElementById(id).append(b); }
+for(const [v,l] of CL) btn("clips",v,l,()=>{ clip=v; if(people.length>4) crowd(1); for(const p of people) p.play(v); press("clips",v); });
+for(const k in VW) btn("view",k,VW[k][0],()=>{ if(people.length>4) crowd(1); view(k); });
+for(const n of [1,5,10]) btn("count",n,n+" kişi",()=>crowd(n));
+btn("faces","hepsi","4 kadın",()=>faces("hepsi")); WOMEN.forEach((w,i)=>btn("faces",i,w.name,()=>faces(i))); btn("faces","ayni","Renkleri aynı yap",()=>{ same=!same; faces("hepsi"); document.querySelector('[data-v=ayni]').textContent=same?"Renkleri geri getir":"Renkleri aynı yap"; });
+function fit(){ R.setSize(innerWidth,innerHeight); cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); } addEventListener("resize",fit); fit();
+const buf=await (await fetch("arellah.glb")).arrayBuffer(); size=buf.byteLength/1048576; const g=await new GLTFLoader().parseAsync(buf,""); base=g.scene; clips=g.animations;
+base.traverse(o=>{ if(o.isMesh){ o.frustumCulled=false; o.castShadow=!/Eyelash|Scalp|Base_Tr|Cornea/.test(o.material.name); o.receiveShadow=true; look(o.material); tris+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3; } });
+const hair=[]; base.traverse(o=>{ if(o.isMesh&&/^(Hair_Transparency|Female_Angled_Transparency)/.test(o.material.name)) hair.push(o); });
+for(const o of hair){ o.receiveShadow=false; const f=o.clone(); f.material=o.material.clone(); f.name=o.name+"_yumusak"; Object.assign(f.material,{transparent:true,alphaTest:.02,depthWrite:false}); f.castShadow=false; f.renderOrder=2; if(o.isSkinnedMesh) f.bind(o.skeleton,o.bindMatrix); o.parent.add(f); } // solid strands first, then their soft edges
+props(); crowd(1); faces("hepsi"); await R.compileAsync(S,cam); R.render(S,cam); const load=(performance.now()-t0)/1000;
+let last=performance.now(), fr=0, acc=0; function step(dt){ for(const p of people) p.tick(dt); ctl.update(); R.render(S,cam); }
+R.setAnimationLoop(()=>{ const n=performance.now(), dt=Math.min(.1,(n-last)/1000); last=n; step(dt); fr++; acc+=dt; if(acc>.5){ info.textContent=`${Math.round(fr/acc)} kare/sn\n${size.toFixed(1)} MB, ${load.toFixed(1)} sn'de açıldı\n${Math.round(tris*people.length/1000)} bin üçgen, ${people.length} kişi`; fr=acc=0; } });
+window.AR={R,S,cam,ctl,get people(){return people},crowd,view,faces,play:n=>people[0].play(n),load,PR,bench(n=40){ const gl=R.getContext(),px=new Uint8Array(4); const one=()=>{ step(1/60); gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px); }; one(); const a=performance.now(); for(let i=0;i<n;i++) one(); return +((performance.now()-a)/n).toFixed(2); }};
+</script></body></html>

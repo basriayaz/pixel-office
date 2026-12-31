@@ -20,3 +20,15 @@ They live in `~/Documents/Arellah/`:
 - `slim.py`, `feet.py`: keep the shoe inside the hem and hide the skin inside the shoe
 
 After editing a script here, copy it to `yapim/`.
+
+## Colours, browser and faces
+
+- `look/colour.py`: `colour(hair, eye)` re-tints her hair, brows and irises in Blender; `colour("platin","asil")` restores the originals.
+- `web/export.py`: `Arellah.blend` -> `~/Documents/Arellah/tarayici/arellah.glb` (about 9.4 MB, 78k triangles, five clips). Clothes are lightened and their detail baked to textures.
+- `web/index.html`, `web/faces.js`: the test page, separate from the office. `faces.js` makes different women from the one model by bending the head in space, face shapes included.
+
+The page is served from `~/Documents/Arellah/tarayici`, which also holds the model and a copy of three.js 0.188 (`three/build`, `three/examples/jsm`). Copy the two web files there after editing, then:
+
+    cd ~/Documents/Arellah/tarayici && python3 -m http.server 4810 --bind 127.0.0.1
+
+The model, the Mixamo clips and the exported `.glb` stay out of the repository.

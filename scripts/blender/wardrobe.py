@@ -49,6 +49,26 @@ def arms(sex, a=-.03, b=.0):
 waist = {s: Jm("spine-3", s)[1] for s in "mf"}
 pel = {s: Jm("pelvis", s)[1] for s in "mf"}
 HEM = dict(m=.022, f=.024)   # where tops end, from the middle of the pelvis: over the waistband, so the legs look their length
+SEWN = set(); SKIRTS = ("dress", "skirt", "longskirt"); BOTTOMS = ("pants", "trousers", "cargo", "joggers", "skirt", "longskirt", "shorts", "bermuda")
+has_sewn = lambda n: os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sew", n + ".npz"))
+def sewn(name, tex, slots, sex="f", **o):
+    """A garment sewn from a pattern (see sew/): its net, already on the body, and its pictures (folds, seams, shade)."""
+    d = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sew", name + ".npz")); T = d["T"]; faces = [([int(a) for a in f], [3 * i, 3 * i + 1, 3 * i + 2]) for i, f in enumerate(T)]
+    p = rebind(hang(d["v"], sex, faces, d["uv"].reshape(-1, 2), [SI[slots[k]] for k in d["slot"]]), sex, name in SKIRTS); net, own = int(d["net"]), len(p.idx); kind = name.split(".")[0]
+    if name in SKIRTS and name != "longskirt" or kind in ("shorts", "bermuda"): p = lined(p, sex, slots[0], name not in SKIRTS)
+    v = p.at(M[sex]); wt = hold(p, sex, kind not in BOTTOMS) if name not in SKIRTS or name == "dress" else None; wt = skirt_hold(p, sex, wt) if name in SKIRTS else wt
+    from mathutils.kdtree import KDTree
+    kd = KDTree(net); [kd.insert(Vector(q), i) for i, q in enumerate(v[:net])]; kd.balance()   # collars, pockets and buttons go where the cloth under them goes
+    for i in range(net, own): f = kd.find_n(Vector(v[i]), 4); g = np.array([1 / (q[2] + .002) for q in f]); wt[i] = (wt[[q[1] for q in f]] * (g / g.sum())[:, None]).sum(0)
+    for a, n in d["stiff"]:   # a button is hard: all of it hangs on one spot
+        i = slice(a, a + n); k = kd.find(Vector(v[i].mean(0)))[1]; p.idx[i] = p.idx[k]; p.w[i] = p.w[k]; p.off[i] = (v[i] - (M[sex][p.idx[k]] * p.w[k][:, None]).sum(0)) / .1; wt[i] = wt[k]
+    texs[tex] = dict(n=True)
+    if ONLY != "notex" or os.environ.get("CLOTHES"): save(tex, np.repeat(d["br"][..., None] / 255., 3, 2).astype(np.float32), 84); save(tex + "_n", d["nm"].astype(np.float32) / 255, 88)
+    SEWN.add(name); add(name, p, tex, sex=sex, cov=cover(p, sex, .08, 1), under=0, wt=wt, **o); return p
+_dress = dress
+def dress(name, *a, **o):
+    if not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sew", name + ".npz")): return _dress(name, *a, **o)
+    return sewn(name, name.replace(".", "_"), ("bottom" if name.split(".")[0] in BOTTOMS else "top", "button"), name.split(".")[1] if "." in name else "f")
 # men's pieces are fitted anew for women (same faces, uv and picture): closer, with a waist
 LOOSE = dict(m=dict(ease=.008, loose=.12, sleeve=.008), f=dict(ease=.005, loose=.02, sleeve=.005, flare=.016))
 KNIT = dict(m=dict(ease=.012, loose=.45, sleeve=.014, cuff=.009), f=dict(ease=.009, loose=.10, sleeve=.007, cuff=.005))
@@ -60,9 +80,9 @@ for s in "mf":
 def shirt_uv(u, v): return (u < .35 and v < .69) or (u > .7 and v < .8)
 p = by_uv(cloth("male_casualsuit01"), shirt_uv, "top"); _i = load(p.tex["diffuse"]); _L = [float(lum(_i[int(v % 1 * 1023) * _i.shape[0] // 1024, int(u % 1 * 1023) * _i.shape[1] // 1024][None])[0]) for u, v in (p.vt[t].mean(0) for _, t in p.faces)]; _v = p.at(M["m"]); _y = [_v[f].mean(0) for f, _ in p.faces]; p = p.keep(lambda i: _L[i] > .6 * np.median(_L) and (_y[i][1] > pel["m"] + .05 or abs(_y[i][0]) > .24)); 
 p = refit(even_hem(p, "m", pel["m"] - .020, reach=.30), "m", ease=.011, loose=.45, sleeve=.012, cuff=.010, lumps=30, tail=.02)
-add("shirt.m", p, wt=hold(p, "m"), tex= picture("shirt_m", p, contrast=.8), cov=cover(p, "m", .05), under=0)
-dress("shirt.f", "female_elegantsuit01", "f", top, flat=("top",), ao=False, fit=dict(ease=.007, loose=.05, flare=.014, sleeve=.009, cuff=.008, lumps=8), hem=pel["f"] + HEM["f"])
+dress("shirt.m") if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sew", "shirt.m.npz")) else add("shirt.m", p, wt=hold(p, "m"), tex= picture("shirt_m", p, contrast=.8), cov=cover(p, "m", .05), under=0)
 for s in "mf": dress("sweater." + s, "toigo_fisherman_sweater", s, slot="top", contrast=1.2, bump=5, tex="sweater" if s == "f" else None, fit=dict(KNIT[s], lumps=4), hem=pel[s] + HEM[s])
+dress("shirt.f", "female_elegantsuit01", "f", top, flat=("top",), ao=False, fit=dict(ease=.007, loose=.05, flare=.014, sleeve=.009, cuff=.008, lumps=8), hem=pel["f"] + HEM["f"])
 dress("dress", "toigo_shift_dress", "f", slot="top", faces=2600, contrast=.8, reach=.09, extra=lambda p: lined(p, "f", "top"), fit=dict(ease=.006, loose=.04, sleeve=None, pencil=.12, collar=False, near=.0045), bare=fig("f").pit - .02, hem=None)
 
 def ribbon(rings, slot, uvat=(.02, .02)):
@@ -107,7 +127,7 @@ for s, n in (("m", "toigo_male_suit_3"), ("f", "toigo_female_suit_2")):
     P = split(cloth(n), s, suit); t = picture("suit_" + s, P, 1024, contrast=.8, flat=("tie",)); up = split(cloth(n), s, lambda c: None if suit(c) == "bottom" else suit(c)); up = rework(up, s, cut=[((0, Jm("l-upper-leg", s)[1] - .070, 0), (0, -1, 0), .24)], faces=3600, weld=(.03, .03))   # (level, just below the seat)
     up = refit(up, s, ease=.014 if s == "m" else .008, loose=.35 if s == "m" else .10, sleeve=.017 if s == "m" else .009, near=.012 if s == "m" else .009, k=.5, polish=0, gap=.003)
     add("suit." + s, up, t, wt=hold(up, s, calm=.3, n=14), sex=s, cov=cover(up, s, .06), under=0)
-    dn = split(cloth(n), s, lambda c: "bottom" if suit(c) == "bottom" else None); dn = refit(rework(dn, s, faces=1100), s, leg=(.008, .010, .056) if s == "m" else (.006, .008, .049), sleeve=None, trunk=False); add("trousers." + s, dn, t, wt=hold(dn, s, False), sex=s, cov=cover(dn, s, .06), under=0)
+    dn = split(cloth(n), s, lambda c: "bottom" if suit(c) == "bottom" else None); dn = refit(rework(dn, s, faces=1100), s, leg=(.008, .010, .056) if s == "m" else (.006, .008, .049), sleeve=None, trunk=False); has_sewn("trousers." + s) and dress("trousers." + s) or add("trousers." + s, dn, t, wt=hold(dn, s, False), sex=s, cov=cover(dn, s, .06), under=0)
 
 # ---------- bottoms ----------
 cut_ = lambda s, t, k=0: [((0, Jm("l-upper-leg", s)[1] * t + Jm("l-knee", s)[1] * (1 - t) + k, 0), (0, -1, 0))]
@@ -121,7 +141,7 @@ for s in "mf":
     dress("shorts." + s, "toigo_wool_pants", s, slot="bottom", cut=cut_(s, .46), tex="bermuda", reach=.06, extra=lambda p, s=s: lined(p, s, "bottom", True), fit=LEG(s, .016, .034, .08))
 dress("skirt", "female_elegantsuit01", "f", low, weld=(.036, .012), fit=dict(ease=.011, loose=.3, sleeve=None, pencil=True, near=.008), extra=lambda p: lined(level(p, "f", hem_top(p, "f") + .003, 1), "f", "bottom"), flat=("bottom",), ao=False, reach=.09)
 p = cloth("toigo_long_full_skirt"); p.slot = [SI["bottom"]] * len(p.faces); _v = p.at(M["f"]); shift(p, "f", soften(_v, edges_of(p)[0], 5) - _v)   # (its folds lay so tight that they came out torn)
-p = even_hem(rework(p, "f", faces=2300), "f", wide=1, band=.15); add("longskirt", p, picture("longskirt", p, flat=("bottom",)), sex="f", cov=cover(p, "f", .09), wt=skirt_hold(p, "f"), under=0)
+p = even_hem(rework(p, "f", faces=2300), "f", wide=1, band=.15); has_sewn("longskirt") and dress("longskirt") or add("longskirt", p, picture("longskirt", p, flat=("bottom",)), sex="f", cov=cover(p, "f", .09), wt=skirt_hold(p, "f"), under=0)
 
 # ---------- shoes ----------
 def shoe(c): return "sock" if 100 < c["n"] < 200 else "shoe"

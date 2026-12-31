@@ -160,7 +160,7 @@ export class Boss {
     // the head turns to where one looks, as far as a neck goes
     const hy = turn(this.cy - this.yaw); P.look = abs(hy) < 1.9 && !this.emote && !(q && q.anim === "read") ? [clamp(hy, -1, 1), clamp(this.cp - .1, -.45, .5)] : null; this.body.apply(P, dt); this.camera(dt); const T0 = performance.now(); if (!(T0 - this.asked < 120)) { this.asked = T0; this.target = this.act ? null : this.find(); this.tell(); }
   }
-  stride(v, dt, acc = 0) { const s = max(.3, v); this.ph += s * dt / strideOf(this.M.hip, s, 77); return { anim: "walk", ph: this.ph, v: s, turn: clamp(this.rv || 0, -7, 7), acc: clamp(acc, -8, 8), run: clamp((s - 2.9) / 1.7, 0, 1) }; }
+  stride(v, dt, acc = 0) { const s = max(.3, v); this.ph += s * dt / (strideOf(this.M.hip, s, 77) * this.M.step); return { anim: "walk", ph: this.ph, v: s, turn: clamp(this.rv || 0, -7, 7), acc: clamp(acc, -8, 8), run: clamp((s - 2.9) / 1.7, 0, 1) }; }
   camera(dt) {
     const c = this.v.cam, h = this._h ||= new T.Vector3(), d = this._d ||= new T.Vector3(), eyes = this.eyes, hidden = eyes || this.d < .5; document.body.classList.toggle("boss-eyes", eyes);
     const f = this._f ||= new T.Vector3(); f.set(sin(this.cy) * cos(this.cp), -sin(this.cp), cos(this.cy) * cos(this.cp)); this.body.at("head", h); this.hy = ease(this.hy ?? h.y, h.y, dt, eyes ? 30 : 14); for (const m of this.body.body.children) if (m.isMesh) { if (hidden) m.visible = false; else if (this.hid) this.body.show(); } if (this.body.gear) this.body.gear.visible = !hidden; this.hid = hidden;

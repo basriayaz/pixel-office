@@ -3,6 +3,7 @@
 # Run by build_people.py, after wardrobe.py.  RENDER=folder: writes the plain garments for the image model and stops.
 CLOTHES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "clothes"); CPX = 768
 _place = json.load(open(CLOTHES + "/where.json")) if os.path.exists(CLOTHES + "/where.json") else {}
+for _k in SEWN: _place.pop(_k, None)   # (sewn from a pattern: they bring their own pictures)
 WOMENS = ("dress", "skirt", "longskirt")
 def body_of(name): return "f" if name.endswith(".f") or name in WOMENS else "m"
 def quads(p): return np.array([(list(f) + [f[-1]])[:4] for f, _ in p.faces]), np.array([(list(t) + [t[-1]])[:4] for _, t in p.faces])

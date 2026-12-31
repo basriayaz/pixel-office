@@ -141,6 +141,6 @@ def hold(p, sex, top=True, n=8, calm=.65):
     return w / w.sum(1, keepdims=True)
 def skirt_hold(p, sex, w=None):
     """A skirt hangs from the hips and is carried along by both thighs, evenly from side to side."""
-    F = fig(sex); v = p.at(M[sex]); hip, knee = F.J("l-upper-leg")[1], F.J("l-knee")[1]; k = smooth01((hip + .025 - v[:, 1]) / .13) * .96; sh = smooth01((knee + .06 - v[:, 1]) / .16) * k; r = smooth01(.5 + v[:, 0] / .44); q = np.zeros((len(v), len(BONES))); q[:, BONES.index("hips")] = 1 - k
+    F = fig(sex); v = p.at(M[sex]); hip, knee = F.J("l-upper-leg")[1], F.J("l-knee")[1]; k = smooth01((hip + .025 - v[:, 1]) / .13) * .96; sh = smooth01((knee + .13 - v[:, 1]) / .30) * .95 * k; back = smooth01((F.zc + .02 - v[:, 2]) / .06) * smooth01((knee + .10 - v[:, 1]) / .20); r = smooth01(.5 + v[:, 0] / (.30 - .16 * back)); k = lerp(k, 1, back); sh = lerp(sh, 1, back * smooth01((knee + .08 - v[:, 1]) / .24)); q = np.zeros((len(v), len(BONES))); q[:, BONES.index("hips")] = 1 - k
     for S, m in (("L", r), ("R", 1 - r)): q[:, BONES.index("thigh" + S)] = (k - sh) * m; q[:, BONES.index("shin" + S)] = sh * m
     return q if w is None else lerp(w, q, smooth01((F.J("spine-4")[1] - v[:, 1]) / .10)[:, None])

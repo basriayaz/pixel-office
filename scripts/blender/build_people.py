@@ -29,7 +29,7 @@ SHAPE = {}
 # and of the arms); + more, - less of a target, * = both sides
 FIT = dict(
     m={"torso/measure-shoulder-dist": 0.07, "torso/torso-scale-depth": 0.42, "torso/torso-scale-vert": 0.72, "torso/torso-muscle-dorsi": 0.43, "torso/torso-muscle-pectoral": 0.24, "torso/torso-vshape": -0.14, "hip/hip-scale-depth": 0.52, "hip/hip-scale-horiz": 0.37, "buttocks/buttocks-volume": 0.3, "stomach/stomach-tone": 0.04, "legs/measure-thigh-circ": -0.04, "legs/measure-calf-circ": -0.08, "legs/measure-knee-circ": 0.21, "legs/upperlegs-height": 0.61, "legs/lowerlegs-height": -0.26, "legs/*-upperleg-scale-depth": 0.3, "legs/*-upperleg-scale-horiz": -0.15, "legs/*-lowerleg-scale-depth": 0.43, "legs/*-lowerleg-scale-horiz": 0.18, "legs/*-upperleg-fat": -0.3, "arms/measure-upperarm-circ": 0.18, "arms/*-upperarm-muscle": 0.11, "arms/*-lowerarm-muscle": 0.63, "arms/*-lowerarm-scale-depth": 0.35, "arms/*-lowerarm-scale-horiz": 0.09, "hands/measure-wrist-circ": 0.28, "arms/measure-upperarm-length": 0.26, "arms/measure-lowerarm-length": 0.11, "hands/*-hand-scale": 0.04},
-    f={"torso/measure-shoulder-dist": -0.48, "torso/torso-scale-depth": -0.07, "torso/torso-scale-vert": 0.56, "torso/torso-muscle-pectoral": 0.85, "torso/torso-vshape": 0.14, "hip/hip-scale-depth": -0.1, "hip/hip-scale-horiz": 0.42, "buttocks/buttocks-volume": 0.12, "stomach/stomach-tone": 0.6, "legs/measure-thigh-circ": 0.12, "legs/measure-calf-circ": -0.05, "legs/upperlegs-height": 0.79, "legs/lowerlegs-height": 0.21, "legs/*-upperleg-scale-depth": 0.46, "legs/*-upperleg-scale-horiz": -0.11, "legs/*-lowerleg-scale-depth": 0.39, "legs/*-lowerleg-scale-horiz": 0.33, "legs/*-upperleg-muscle": -0.1, "legs/*-upperleg-fat": -0.31, "arms/measure-upperarm-circ": 0.13, "arms/*-lowerarm-scale-horiz": 0.12, "hands/measure-wrist-circ": 0.05, "arms/measure-upperarm-length": 0.21, "arms/measure-lowerarm-length": 0.12, "hands/*-hand-scale": 0.32, "torso/measure-bust-circ": 0.27, "torso/measure-underbust-circ": -0.11, "torso/measure-waist-circ": 0.43, "torso/torso-scale-horiz": -0.68, "torso/torso-muscle-dorsi": 0.39, "arms/*-upperarm-shoulder-muscle": -0.83, "arms/*-upperarm-muscle": 0.14, "arms/*-upperarm-fat": -0.76, "arms/*-upperarm-scale-depth": 0.09, "arms/*-upperarm-scale-horiz": 0.23})   # (90-60-90 cm at 172 cm)
+    f={"torso/measure-shoulder-dist": -0.22, "torso/measure-hips-circ": 0.04, "torso/torso-scale-depth": -0.43, "torso/torso-scale-vert": 0.5, "torso/torso-vshape": 0.49, "hip/hip-scale-depth": -0.18, "hip/hip-scale-horiz": 0.28, "buttocks/buttocks-volume": 0.12, "stomach/stomach-tone": 0.6, "legs/measure-thigh-circ": 0.06, "legs/upperlegs-height": 0.5, "legs/lowerlegs-height": 0.36, "legs/*-upperleg-scale-depth": 0.41, "legs/*-upperleg-scale-horiz": -0.12, "legs/*-lowerleg-scale-depth": 0.39, "legs/*-lowerleg-scale-horiz": 0.3, "legs/*-upperleg-muscle": 0.06, "legs/*-upperleg-fat": -0.12, "arms/*-lowerarm-muscle": -0.08, "arms/*-lowerarm-scale-depth": -0.08, "arms/*-lowerarm-scale-horiz": 0.11, "hands/measure-wrist-circ": 0.05, "arms/measure-upperarm-length": 0.25, "arms/measure-lowerarm-length": 0.12, "hands/*-hand-scale": 0.3, "torso/measure-bust-circ": 0.21, "torso/measure-underbust-circ": 0.06, "torso/measure-waist-circ": 0.43, "torso/torso-scale-horiz": -0.38, "torso/torso-muscle-dorsi": 0.25, "arms/*-upperarm-shoulder-muscle": -0.31, "arms/*-upperarm-fat": -0.5, "arms/*-upperarm-scale-depth": 0.11, "arms/*-upperarm-scale-horiz": 0.22, "arms/*-lowerarm-fat": -0.11, "breast/breast-point": -0.35, "breast/breast-dist": -0.25})   # (89-61-92 cm at 172 cm, no slider pushed beyond half its way)
 # what sets the women's types apart beyond muscle and weight
 TYPE = dict(slim={"torso/measure-waist-circ": -.25, "torso/measure-hips-circ": -.35, "torso/measure-bust-circ": -.35, "legs/measure-thigh-circ": -.40, "legs/measure-calf-circ": -.25, "arms/measure-upperarm-circ": -.25},
     muscular={"torso/measure-shoulder-dist": .30, "arms/*-upperarm-muscle": .55, "arms/*-upperarm-shoulder-muscle": .60, "arms/*-lowerarm-muscle": .35, "legs/*-upperleg-muscle": .55, "legs/*-lowerleg-muscle": .45, "torso/measure-waist-circ": .15, "torso/torso-muscle-dorsi": .30},
@@ -42,7 +42,7 @@ def trim(sex, more={}):
 TRIM = {s: trim(s) for s in "mf"}
 for sex in "mf":
     for k, (mu, wt) in BODIES[sex].items():
-        SHAPE[sex, k] = B.macro(sex, mu, wt, ideal=.75 if sex == "m" else .9, height=.55 if sex == "m" else .52, cup=.5 if sex == "m" else .72, firm=.75 if sex == "m" else .85) + (TRIM[sex] if sex == "m" or k not in TYPE else trim(sex, TYPE[k]))
+        SHAPE[sex, k] = B.macro(sex, mu, wt, ideal=.75 if sex == "m" else .9, height=.55 if sex == "m" else .52, cup=.5 if sex == "m" else .85, firm=.75 if sex == "m" else .85) + (TRIM[sex] if sex == "m" or k not in TYPE else trim(sex, TYPE[k]))
 M = {s: SHAPE[s, "normal"] for s in "mf"}
 if os.environ.get("DUMP"): [np.save(os.environ["DUMP"] + f"/v_{s}.npy", M[s]) for s in "mf"]    # (for measuring the landmarks of the bare head, see faces.py)
 
@@ -94,12 +94,10 @@ for n, lst in B.weights.items():
 lost = W.sum(1) < 1e-4
 W[lost, BONES.index("head")] = 1
 W /= W.sum(1, keepdims=True)
-# the top of the shoulder stays with the collar bone: a lowered arm would push it up into a hump
-for s_, S_ in (("l-", "L"), ("r-", "R")):
-    q = (M["f"] - B.joint(M["f"], s_ + "shoulder")) * [1 if S_ == "L" else -1, 1, 1]; t = np.clip((q[:, 1] + .015) / .05, 0, 1) * np.clip(1.25 - q[:, 0] / .07, 0, 1) * .8; a_, c_ = BONES.index("arm" + S_), BONES.index("clav" + S_); mv = W[:, a_] * np.clip(t, 0, 1); W[:, a_] -= mv; W[:, c_] += mv
 # helpers without weights (skirt, tights, hair ...) take those of the nearest skin
 hw = np.where(lost)[0]
 skin_faces = [f for (f, _), g in zip(B.faces, B.group) if g == "body"]
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "shoulder.py")).read())
 def bvh(v, faces): return BVHTree.FromPolygons([Vector(p) for p in v], faces)
 SKIN = {s: bvh(M[s], skin_faces) for s in "mf"}
 for i in hw:

@@ -247,16 +247,28 @@ export function buildLook(look, color) {
   const on = (m, i) => m[i >> 3] >> (i & 7) & 1, skinHide = bits(list), over = { top: tucked ? bits(layer("bottom")) : null, bottom: tucked ? null : bits(layer("top")), shoe: bits([...layer("bottom"), ...(F.topStyle === "dress" ? layer("top") : [])]) };
 
   // no thighs inside a skirt: they would only come through it
-  const skirt = list.find((q) => ["skirt", "longskirt", "dress", "shorts", "bermuda"].includes(q.p.name.split(".")[0])); let hem = 9; if (skirt) { const q = fit(skirt.p, v); for (let i = 1; i < q.length; i += 3) hem = Math.min(hem, q[i]); const legs = [B.thighL, B.thighR, B.shinL, B.shinR, B.hips]; for (let i = 0; i < NBODY; i++) if (legs.includes(D.joint4[i * 4]) && v[i * 3 + 1] > hem + (/^(shorts|bermuda)/.test(skirt.p.name) ? .045 : /^long/.test(skirt.p.name) ? .05 : .15) && v[i * 3 + 1] < S.J.hips.y) skinHide[i >> 3] |= 1 << (i & 7); }
+  const skirt = list.find((q) => ["skirt", "longskirt", "dress", "shorts", "bermuda"].includes(q.p.name.split(".")[0])); let hem = 9; if (skirt) { const q = fit(skirt.p, v); for (let i = 1; i < q.length; i += 3) hem = Math.min(hem, q[i]); const legs = [B.thighL, B.thighR, B.shinL, B.shinR, B.hips]; for (let i = 0; i < NBODY; i++) if (legs.includes(D.joint4[i * 4]) && v[i * 3 + 1] > hem + (/^(shorts|bermuda)/.test(skirt.p.name) ? .045 : /^long/.test(skirt.p.name) ? .045 : .03) && v[i * 3 + 1] < S.J.hips.y) skinHide[i >> 3] |= 1 << (i & 7); }
 
   // no skin below the waistband: trousers drawn in under a loose top would let it through
   { const b = layer("bottom")[0]; if (b) { const q = fit(b.p, v), NA = 24, up = new Float32Array(NA).fill(-9), cz = S.J.hips.z, at = (x, z) => ((Math.atan2(x, z - cz) / 6.2832 + 1) % 1) * NA | 0, trunk = ["hips", "spine", "chest", "thighL", "thighR"].map((n) => B[n]);
     for (let i = 0; i < q.length; i += 3) { const a = at(q[i], q[i + 2]); if (q[i + 1] > up[a]) up[a] = q[i + 1]; }
     for (let i = 0; i < NBODY; i++) if (trunk.includes(D.joint4[i * 4])) { const a = at(v[i * 3], v[i * 3 + 2]), y = v[i * 3 + 1]; if (y > S.J.hips.y - .10 && y < up[a] - .015) skinHide[i >> 3] |= 1 << (i & 7); } } }
 
+  // no skin between the hem of a top and the armpits either: on full hips it would come through the cloth
+  if (topP && !/^suit/.test(topP.p.name)) { const q = fit(topP.p, v), NA = 24, lo = new Float32Array(NA).fill(9), cz = S.J.hips.z, at = (x, z) => ((Math.atan2(x, z - cz) / 6.2832 + 1) % 1) * NA | 0, trunk = ["hips", "spine", "chest", "thighL", "thighR"].map((n) => B[n]), pit = S.J.armL.y - .14;
+    for (let i = 0; i < q.length; i += 3) if (Math.abs(q[i]) < .24) { const a = at(q[i], q[i + 2]); if (q[i + 1] < lo[a]) lo[a] = q[i + 1]; }
+    for (let i = 0; i < NBODY; i++) if (trunk.includes(D.joint4[i * 4])) { const a = at(v[i * 3], v[i * 3 + 2]), y = v[i * 3 + 1]; if (y < pit && y > Math.max(lo[a], lo[(a + 1) % NA], lo[(a + NA - 1) % NA]) + .012) skinHide[i >> 3] |= 1 << (i & 7); } }
+
   // skin: head (with its expressions) and body
   const nrm = (() => { const s = D.skin, all = new Uint16Array(s.head.length + s.body.length); all.set(s.head); all.set(s.body, s.head.length); return normalsOf(v, s.src, all); })(), dark = african > .5, skinT = (dark ? "skind_" : "skin_") + sex, mean = D.tex[skinT].mean, sc = rgb(C.skin).map((c, i) => c / mean[i]);
-  const skinNear = near(list), sunk = new Float32Array(v); for (let i = 0; i < NBODY; i++) if (on(skinNear, i)) { const g = hem < 9 ? Math.min(1, Math.max(0, (v[i * 3 + 1] - hem) / .09)) : 1, d = D.joint4[i * 4] === B.thighL || D.joint4[i * 4] === B.thighR ? .030 * g * g * (3 - 2 * g) : .012; for (let k = 0; k < 3; k++) sunk[i * 3 + k] -= nrm[i * 3 + k] * d; } // skin right below cloth gives way
+  const S01 = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, legJ = new Set([B.thighL, B.thighR, B.shinL, B.shinR]), flared = skirt && /skirt|dress/.test(skirt.p.name);
+  // the bare strip between a cropped top and the waistband keeps its full width, or the band would stand off
+  let bare = () => 1; if (topP && /^crop/.test(topP.p.name) && layer("bottom")[0]) {
+    const q = fit(layer("bottom")[0].p, v), t = fit(topP.p, v), NA = 24, up = new Float32Array(NA).fill(-9), lo = new Float32Array(NA).fill(9), cz = S.J.hips.z, at = (x, z) => ((Math.atan2(x, z - cz) / 6.2832 + 1) % 1) * NA | 0, wide = (l, a, f) => f(l[a], l[(a + 1) % NA], l[(a + NA - 1) % NA]);
+    for (let i = 0; i < q.length; i += 3) { const a = at(q[i], q[i + 2]); up[a] = Math.max(up[a], q[i + 1]); } for (let i = 0; i < t.length; i += 3) if (Math.abs(t[i]) < .2) { const a = at(t[i], t[i + 2]); lo[a] = Math.min(lo[a], t[i + 1]); }
+    bare = (x, y, z) => { const a = at(x, z); return 1 - S01((y - wide(up, a, Math.max) - .006) / .016) * S01((wide(lo, a, Math.min) + .004 - y) / .014); }; }
+  const straps = topP && /^(tank|dress)/.test(topP.p.name) ? (y) => 1 - .75 * S01((y - S.J.armL.y + .07) / .04) : () => 1; // straps lie on the shoulder
+  const skinNear = near(list), sunk = new Float32Array(v); for (let i = 0; i < NBODY; i++) if (flared && legJ.has(D.joint4[i * 4])) { const d = .024 * S01((v[i * 3 + 1] - hem + .07) / .11); for (let k = 0; k < 3; k++) sunk[i * 3 + k] -= nrm[i * 3 + k] * d; } else if (on(skinNear, i)) { const g = hem < 9 ? Math.min(1, Math.max(0, (v[i * 3 + 1] - hem) / .09)) : 1, d = D.joint4[i * 4] === B.thighL || D.joint4[i * 4] === B.thighR ? .030 * g * g * (3 - 2 * g) : .012 * bare(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]) * straps(v[i * 3 + 1]); for (let k = 0; k < 3; k++) sunk[i * 3 + k] -= nrm[i * 3 + k] * d; } // skin right below cloth gives way
   // colour in the face: warm cheeks, nose and ears, quieter lips for men
   const mo = S.J.mouth, ey = S.J.lidL, fair = 1 - african * .6, bl = (sex === "f" ? .30 : .17) * fair, flush = (x, y, z, seen) => {
     const ax = Math.abs(x), G = (cx, cy, rx, ry) => Math.exp(-(((ax - cx) / rx) ** 2) - ((y - cy) / ry) ** 2), front = z > ey.z - .06 ? 1 : 0, my = mo.y + (ey.y - mo.y) * .42;
@@ -299,7 +311,7 @@ export function buildLook(look, color) {
     const pos = fitB(v), n = p.n, N = normalsOf(pos, p.src, p.idx), kind = fur ? "fur" : ly === "glasses" ? "cloth" : p.mat === "lock" ? "lock" : p.mat === "hair" ? "hair" : p.mat === "brow" ? "brow" : p.mat === "keep" ? "keep" : p.mat === "eye" ? "eye" : p.mat === "cornea" ? "cornea" : "cloth";
     if (ly === "hat") room = hatRoom(pos, p.src, p.idx, crown);
     if (ly === "hair" && room) for (let i = 0; i < pos.length; i += 3) { const x = pos[i] - crown.x, y = pos[i + 1] - crown.y, z = pos[i + 2] - crown.z; const a = p.bi[i] * 3, f = room(x, y, z, p.hn ? Math.hypot(x, y, z) - (pos[i] - v[a]) * nrm[a] - (pos[i + 1] - v[a + 1]) * nrm[a + 1] - (pos[i + 2] - v[a + 2]) * nrm[a + 2] : 0); if (f < 1) { pos[i] = crown.x + x * f; pos[i + 1] = crown.y + y * f; pos[i + 2] = crown.z + z * f; } }
-    let high = null; const soften = /skirt/.test(p.name) ? .16 : .075; if (ly === "bottom" && !tucked && topP) { const q = hemRoom(topP.p, fit(topP.p, v), S.J.hips.z, /skirt/.test(p.name) ? .016 : .008); high = new Uint8Array(pos.length / 3); for (let i = 0; i < pos.length; i += 3) { const { above, f } = q(pos[i], pos[i + 1], pos[i + 2]); if (above > .07) high[i / 3] = 1; if (above > -soften) { const t = Math.min(1, (above + soften) / (soften - .02)), g = 1 - (1 - f) * t * t * (3 - 2 * t); pos[i] *= g; pos[i + 2] = S.J.hips.z + (pos[i + 2] - S.J.hips.z) * g; } } } // trousers and skirts stay inside a loose top
+    let high = null; const soften = /skirt/.test(p.name) ? .16 : .075; if (ly === "bottom" && !tucked && topP) { const q = hemRoom(topP.p, fit(topP.p, v), S.J.hips.z, /skirt/.test(p.name) ? .009 : .006); high = new Uint8Array(pos.length / 3); for (let i = 0; i < pos.length; i += 3) { const { above, f } = q(pos[i], pos[i + 1], pos[i + 2]); if (above > .07) high[i / 3] = 1; if (above > -soften) { const t = Math.min(1, (above + soften) / (soften - .02)), g = 1 - (1 - f) * t * t * (3 - 2 * t); pos[i] *= g; pos[i + 2] = S.J.hips.z + (pos[i + 2] - S.J.hips.z) * g; } } } // trousers and skirts stay inside a loose top
     const legs_ = layer("bottom")[0]; if (ly === "shoe" && legs_ && /^(pants|trousers|cargo|joggers)/.test(legs_.p.name)) for (const f of [S.J.footL, S.J.footR]) { // the shaft of a shoe stays inside the trouser leg
       const q = hemRoom(legs_.p, fit(legs_.p, v), f.z, .005, [f.x, 0]); for (let i = 0; i < pos.length; i += 3) if (pos[i] * f.x > 0) { const { above, f: k } = q(pos[i], pos[i + 1], pos[i + 2]); if (above > -.004 && above < 1) { pos[i] = f.x + (pos[i] - f.x) * k; pos[i + 2] = f.z + (pos[i + 2] - f.z) * k; } }
     }
@@ -353,7 +365,7 @@ function specs(k, S, F) {
 }
 
 // ---------- somebody in the office ----------
-import { isSeated, strideOf, PACE } from "./poses.js";
+import { isSeated, strideOf, stepOf, PACE } from "./poses.js";
 const v5 = new T.Vector3(), v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), v4 = new T.Vector3(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), q3 = new T.Quaternion(), mA = new T.Matrix4(), mB = new T.Matrix4(), eu = new T.Euler();
 const basis = (m, dir, pole) => { v3.copy(dir).normalize(); v4.copy(pole).addScaledVector(v3, -pole.dot(v3)); if (v4.lengthSq() < 1e-8) v4.set(1, 0, 0).addScaledVector(v3, -v3.x); v4.normalize(); return m.makeBasis(v3, v4, v5.crossVectors(v3, v4)); };
 /** The turn that brings x to `dir` and y to `pole` (as far as it can). */
@@ -446,7 +458,7 @@ export class Person {
     const w = Math.min(.30, goal - m.s, m.s - P[0][2]), A = m.s - w, B = m.s + w, nx = w > .001 ? (at(A, 0) + at(B, 0) + 2 * at(m.s, 0) + 2 * at(m.s - w / 2, 0) + 2 * at(m.s + w / 2, 0)) / 8 : at(m.s, 0), nz = w > .001 ? (at(A, 1) + at(B, 1) + 2 * at(m.s, 1) + 2 * at(m.s - w / 2, 1) + 2 * at(m.s + w / 2, 1)) / 8 : at(m.s, 1); while (P.length > 2 && P[1][2] < m.s - .7) P.shift();
     const d = Math.hypot(nx - m.x, nz - m.z), hx = at(B + .12, 0) - at(A, 0), hz = at(B + .12, 1) - at(A, 1), face = go && Math.hypot(hx, hz) > .04 && (rem > .30 || q.anim === "walk") ? Math.atan2(hx, hz) : hold ? m.yaw : q.yaw;
     if (go && !m.on) m.ph = (this.look ? .62 : 0) + (this.cur && this.cur.hx > 0 ? .5 : 0); m.on = go; // the free foot goes first
-    m.rv = d / Math.max(dt, .001); if (go) m.ph += d / strideOf(this.hip ||= this.J[0].y * this.sc, m.rv, q.seed | 0); m.x = nx; m.z = nz; m.acc += ((m.v - was) / Math.max(dt, .001) - m.acc) * (1 - Math.exp(-10 * dt));
+    m.rv = d / Math.max(dt, .001); if (go) m.ph += d / strideOf(this.hip ||= this.J[0].y * this.sc, m.rv, q.seed | 0) / stepOf(this); m.x = nx; m.z = nz; m.acc += ((m.v - was) / Math.max(dt, .001) - m.acc) * (1 - Math.exp(-10 * dt));
     m.off = turnTo(face - m.yaw); const r = (go ? 13 : 8.5), e = Math.exp(-r * dt), y = (m.turn - r * m.off) * dt, off = (-m.off + y) * e; m.turn = clamp((m.turn - r * y) * e, -7, 7); m.yaw += clamp(off + m.off, -7 * dt, 7 * dt);
     const o = go ? { anim: "walk", ph: m.ph, v: m.rv, turn: m.turn, acc: m.acc } : { anim: q.anim === "walk" || (sits && !this.was && this.cur && Math.abs(m.off) > .55) ? "stand" : q.anim, calm: hold || (m.rest = (m.rest || 0) + dt) < 1.1 || sits };
     if (go || hold) m.rest = 0; // one sits down when one has turned round
@@ -539,7 +551,7 @@ export class Person {
     for (const s of ["L", "R"]) {
       const sg = s === "L" ? 1 : -1, f = F[s], roll0 = clamp(f.roll, -.45, 1.05), an = J[B[SIDE[s].foot]], tj = J[B[SIDE[s].toe]], py = -an.y, pz = roll0 > 0 ? tj.z - an.z : -.05 / S, c = Math.cos(roll0), sn = Math.sin(roll0), uy = py - (py * c - pz * sn), uz = pz - (py * sn + pz * c); // the foot rolls about its heel or its ball, whichever is on the floor
       const wl = solve(SIDE[s].thigh, SIDE[s].shin, this.len[SIDE[s].leg], hipsP, hipsQ, aim.set(f.x / S + Math.sin(f.yaw) * uz, f.y / S + an.y + lift + uy, an.z + f.z / S + Math.cos(f.yaw) * uz), poleIn.set(sg * mixN(SIDE[s].knee, 9, .12) + Math.sin(f.yaw) * .5, 0, 1)); footW.setFromEuler(eu.set(roll0, f.yaw, 0, "YXZ"));
-      { const l = v1.copy(this.len[SIDE[s].leg][1]).applyQuaternion(wl), back = Math.atan2(-l.z, -l.y), more = Math.max(0, back - .12) * .55; this.hems[s === "L" ? 0 : 1].quaternion.copy(this.bone(SIDE[s].shin).quaternion).multiply(q1.copy(wl).invert()).multiply(q2.setFromAxisAngle(v2.set(1, 0, 0), -more)).multiply(wl); }
+      { const l = v1.copy(this.len[SIDE[s].leg][1]).applyQuaternion(wl), back = Math.atan2(-l.z, -l.y), more = Math.max(0, back - .12) * .10; this.hems[s === "L" ? 0 : 1].quaternion.copy(this.bone(SIDE[s].shin).quaternion).multiply(q1.copy(wl).invert()).multiply(q2.setFromAxisAngle(v2.set(1, 0, 0), -more)).multiply(wl); }
       this.bone(SIDE[s].foot).quaternion.copy(wl.invert()).multiply(footW); this.bone(SIDE[s].toe).quaternion.setFromEuler(eu.set(-Math.max(0, roll0) * (1 - .75 * Math.min(1, f.y / .04)), 0, 0));
       const cl = this.bone(SIDE[s].clav), hv = reach(SIDE[s].hand, P[SIDE[s].rate] || fast), sp = W[SIDE[s].hand], near = mixN(SIDE[s].at, 9), h = [hv[0] + fx * near, hv[1] + fy * near, hv[2] + fz * near];
       if (!still) { // not through the desk, the chest or the face

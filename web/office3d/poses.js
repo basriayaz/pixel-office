@@ -11,9 +11,11 @@ export const isSeated = (a) => SEATED.has(a) || a === "sitfree" || a === "dozefr
 const SEATED = new Set(["sit", "type", "wave", "slump", "sip", "stretch", "yawn", "doze", "clapsit"]);
 
 /** Sizes of a body: hip and shoulder height, shoulder half width, arm length, height of the head. */
+/** A long skirt only lets one take short steps. */
+export const stepOf = (p) => { const l = p.look?.look; return l && l.bottomStyle === "longskirt" && l.topStyle !== "dress" && p.sex === "f" ? .64 : 1; };
 export function bodyOf(p) {
   const J = p.N, s = p.sc, d = (a, b) => J[a].distanceTo(J[b]) * s;
-  return { hip: J.hips.y * s, thigh: (J.hips.y - J.thighL.y) * s, shY: J.armL.y * s, shX: J.armL.x * s, arm: d("armL", "foreL") + d("foreL", "handL"), mouth: J.mouth.y * s, mz: J.mouth.z * s, eye: J.lidL.y * s, fem: p.sex === "f", wide: p.sex === "f" && p.look?.look?.body === "heavy" ? .058 : 0, kf: p.hands.L.kn.dot(p.hands.L.fwd) * s, ks: p.hands.L.kn.dot(p.hands.L.side) * s };
+  return { step: stepOf(p), hip: J.hips.y * s, thigh: (J.hips.y - J.thighL.y) * s, shY: J.armL.y * s, shX: J.armL.x * s, cl: (J.armL.x - J.clavL.x) * s, arm: d("armL", "foreL") + d("foreL", "handL"), mouth: J.mouth.y * s, mz: J.mouth.z * s, eye: J.lidL.y * s, fem: p.sex === "f", wide: p.sex === "f" && p.look?.look?.body === "heavy" ? .058 : 0, kf: p.hands.L.kn.dot(p.hands.L.fwd) * s, ks: p.hands.L.kn.dot(p.hands.L.side) * s };
 }
 
 // ---------- hands ----------
@@ -60,7 +62,7 @@ function body(M, o) {
   const br = o.still ? 0 : breathe(t, id), P = {
     sit: sitting ? (free ? o.seatKind || "sofa" : "desk") : null, still: !!o.still, eyeY: M.eye + dy, mid: hip,
     hx: 0, hipY: hip, hz: 0, hipPitch: 0, hipYaw: 0, hipRoll: 0, lean: .02 - .03 * K.upright, twist: 0, side: 0, breath: o.still ? 0 : .006 - .026 * br, headPitch: .03, headYaw: 0, headRoll: .035 * K.tilt,
-    shrugL: .022 * br - (M.fem ? .05 : .09), shrugR: .022 * br - (M.fem ? .05 : .09), lid: 0, mouth: 0, smile: 0, brow: 0,
+    shrugL: .022 * br - (M.fem ? .07 : .09), shrugR: .022 * br - (M.fem ? .07 : .09), lid: 0, mouth: 0, smile: 0, brow: 0,
     footL: [M.fem ? .070 : .122, 0, 0], footR: [M.fem ? -.070 : -.122, 0, 0], toeL: 0, toeR: 0, kneeL: .12, kneeR: .12, outL: .16, outR: .16,
     handL: [M.shX + .040, sh - M.arm * .988, .025], handR: [-M.shX - .040, sh - M.arm * .988, .025], poleL: [.3, -.1, -1], poleR: [-.3, -.1, -1], wristL: [0, 0, 0], wristR: [0, 0, 0], curlL: .62 + .14 * K.tilt, curlR: .62 - .14 * K.tilt,
     hold: null, holdAt: [0, 0, 0, 0, 0, 0], holdBy: null, fast: 14, legRate: 14,
@@ -102,7 +104,7 @@ function body(M, o) {
   const L0 = o.laugh || 0;
   switch (a) {
     case "walk": {
-      const v = o.v ?? PACE, h = min(1.15, v / PACE), g = min(1, v / 2.1), S = strideOf(M.hip, v, id), s = standOf(v), u = o.ph ?? (o.still ? .12 : 0) + o.walk / S, ph = u * 2 * PI, w = M.fem ? 1 : 0, sway = (1 + .22 * w + .15 * K.tilt) * (.35 + .65 * h);
+      const v = o.v ?? PACE, h = min(1.15, v / PACE), g = min(1, v / 2.1), S = strideOf(M.hip, v, id) * M.step, s = standOf(v), u = o.ph ?? (o.still ? .12 : 0) + o.walk / S, ph = u * 2 * PI, w = M.fem ? 1 : 0, sway = (1 + .22 * w + .15 * K.tilt) * (.35 + .65 * h);
       const rn = o.run || 0, L = footAt(u, S, s, g), R = footAt(u + .5, S, s, g); if (rn) for (const f of [L, R]) if (!f.on) f.y += .20 * rn * sin(PI * f.b) * (1.3 - .7 * f.b); // running: the heel comes up behind
       const x = .062 - .010 * w + .03 * (1 - g); P.gait = { L, R, live: o.ph != null }; P.torso = 26; P.fast = 30; P.brisk = 16;
       P.footL = [x, L.y, L.z]; P.footR = [-x, R.y, R.z]; P.toeL = L.roll; P.toeR = R.roll; P.kneeL = P.kneeR = .05; P.outL = P.outR = .10 - .04 * w;
@@ -111,7 +113,7 @@ function body(M, o) {
       const turn = max(-1, min(1, (o.turn || 0) * v * .06)), acc = max(-1, min(1, (o.acc || 0) * .1)); P.side -= .16 * turn; P.hx += .05 * turn; P.hz = .012 * cos(2 * ph + .6) * h; // into the bend
       P.lean = .025 + .055 * h - .025 * K.upright + .10 * acc + .012 * cos(2 * ph) * h + .13 * rn; P.breath *= .7;
       P.headYaw = -(P.hipYaw + P.twist) * .9 + .30 * max(-1, min(1, (o.turn || 0) * .35)) + (o.still ? 0 : .28 * glance(t, id, 3400)[0]); P.headRoll = -(P.hipRoll + P.side) * .7 + .03 * K.tilt; P.headPitch = .035 - .35 * P.lean + .016 * cos(2 * ph - .2) * h; P.glance = null; // the head stays where it looks
-      const psi = P.hipYaw + P.twist, sy = sh + (P.hipY - hip), sz = P.hz + P.lean * (sh - hip), am = (.10 + .37 * h) * K.swing * (1 - .1 * w);
+      const psi = P.hipYaw + P.twist, sy = sh + (P.hipY - hip) + M.cl * P.shrugL, sz = P.hz + P.lean * (sh - hip), am = (.10 + .37 * h) * K.swing * (1 - .1 * w);
       const arm = (q, a1) => { const f = -cos(a1 - .22), e = .24 + 1.15 * rn + .20 * h + .30 * h * max(0, -cos(a1 - .55)), r = M.arm * .985 * cos(e / 2), an = am * (f > 0 ? f : .8 * f) + e / 2, l = q > 0 ? 1 : .88; return [q * (M.shX + M.wide + .050 - .055 * max(0, f) * h) + P.hx, sy - r * cos(an * l), sz - q * M.shX * sin(psi) + r * sin(an * l)]; }; // from the shoulder, a little late, the elbow bending on the way forward
       P.handL = arm(1, ph); P.handR = arm(-1, ph + PI); P.poleL = [.16, -.1, -1]; P.poleR = [-.16, -.1, -1]; P.thumbL = [-.45, .5, 1]; P.thumbR = [.45, .5, 1]; P.curlL = .72 + .12 * c; P.curlR = .72 - .12 * c;
       break;
@@ -242,7 +244,7 @@ function body(M, o) {
   if (o.duck > .01 && !sitting) duck(P, M, o.duck, a === "walk");
   if (o.air) leap(P, o.air);
   // arms that hang: from wherever the shoulders are now
-  if (!sitting && a !== "walk") { const r = P.hipRoll + P.side, up = sh - hip, yw = P.hipYaw + P.twist; for (const h of ["L", "R"]) { const q = h === "L" ? 1 : -1, l = q > 0 ? loose[0] : loose[1]; if (P["hand" + h] !== l) continue; lay(P, h, l, [-.05, -1, .20, -.96, -.02, -.28], null); l[0] = q * (M.shX + M.wide + (M.fem ? .044 : .046)) + P.hx - up * r + .004 * q * br; l[1] = P.hipY + up - M.arm * (q === K.side ? .982 : .988) + q * M.shX * r; l[2] = .062 + P.hz + up * P.lean - q * M.shX * yw; } }
+  if (!sitting && a !== "walk") { const r = P.hipRoll + P.side, up = sh - hip, yw = P.hipYaw + P.twist; for (const h of ["L", "R"]) { const q = h === "L" ? 1 : -1, l = q > 0 ? loose[0] : loose[1]; if (P["hand" + h] !== l) continue; lay(P, h, l, [-.05, -1, .20, -.96, -.02, -.28], null); l[0] = q * (M.shX + M.wide + (M.fem ? .044 : .046)) + P.hx - up * r + .004 * q * br; l[1] = P.hipY + up + M.cl * P["shrug" + h] - M.arm * (q === K.side ? .990 : .994) + q * M.shX * r; l[2] = .062 + P.hz + up * P.lean - q * M.shX * yw; } }
   // hands that hold something grip it from the side; a hand at the face turns its palm to it
   if (P.hold) { if (P.holdBy !== "L") P.thumbR = null; if (P.holdBy !== "R") P.thumbL = null; }
   if (a === "wave" || o.hand || a === "stretch" || o.micro === "stretch" || o.speaks || a === "clapsit") P.thumbR = null; if (a === "stretch" || o.micro === "stretch" || o.speaks || a === "clapsit") P.thumbL = null;

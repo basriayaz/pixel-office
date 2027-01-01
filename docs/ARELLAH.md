@@ -1,28 +1,91 @@
 # Arellah: neyi nasıl yaptık, nereden devam edeceğiz
 
-Son güncelleme: 31 Aralık 2026. Branch: `feat/arellah` (`feat/office-3d` üzerinden açıldı).
+Son güncelleme: 1 Ocak 2027. Branch: `feat/arellah` (`feat/office-3d` üzerinden açıldı).
 
 Bu dosya kararları ve kalınan yeri anlatır. Betiklerin teknik ayrıntısı [scripts/blender/arellah/README.md](../scripts/blender/arellah/README.md) içinde.
 
 ## Kısaca
 
-3D ofisin çalışanlarını, hazır ve kaliteli bir model olan **Arellah** üzerine kuruyoruz. Şu an **deneme aşamasındayız**: amaç, bu modelle neler yapılabildiğini görmek. Ofisin kendisi (`web/`, `src/`) Arellah için değiştirilmedi; her şey ofisin ayrı bir kopyasında çalışıyor.
+Çalışanlarını **Arellah** modeli üzerine kurduğumuz, gerçekçi bir ofis oyunu yapıyoruz. Oyun **Unreal Engine 5.9** ile, Mac'te, ayrı bir pencerede çalışıyor. Piksel ofisin kendisi (`web/`, `src/`) değiştirilmedi; oyun henüz ona bağlı değil.
+
+## Yol haritası
+
+| Adım | Durum |
+|---|---|
+| 1. Çalışan oluşturma ekranı: isim, yüz, saç, kaş, göz, kıyafet, ayakkabı ve renkleri | Bitti |
+| 2. Basit ofis: patron odası, yönetici odası, ana ofis, mutfak, dinlenme, toplantı | Bitti |
+| 3. Performans | Bitti, dokuz kişiyle saniyede yaklaşık 20-28 kare |
+| Hareketler ve mimikler | Bitti, 1 Ocak 2027'de beğenildi |
+| 4. Piksel ofisi oyuna bağlamak | Başlamadı. **Önce nasıl olacağı birlikte konuşulacak** |
+| 5. Erkek çalışanlar | En sona bırakıldı, ilk sürümde yalnızca kadınlar var |
 
 ## Verilen kararlar
 
 | Karar | Neden |
 |---|---|
-| Karakterlerde Arellah ile devam | Önceki yöntemlerden (sıfırdan modelleme, MakeHuman bedeni ve üzerine dikilen kıyafet) belirgin biçimde daha güzel. MakeHuman'da beden iyiydi, kıyafet giydirince bozuluyordu. |
-| Güzelliği korumak önce gelir | Bol ve düz kıyafet beğenilmedi, Arellah'ın güzelliğini kaybettirdi. Üste oturan tişört ile cepli, dikişli kot kaldı. |
-| Yürüme ve bekleme Mixamo'dan | Kopyada ikisi karşılaştırılabilir hâle getirildi, Mixamo seçildi. |
-| Oturma, yazı yazma, koşma, zıplama, eğilme ofisin kendi hareketi | Masaya, sandalyeye ve klavyeye göre ayarlı. Mixamo'nun yazı yazmasında eller masanın üstünde kalıyordu. |
-| Asıl ofise dokunulmaz | Denemeler `~/Documents/Arellah/ofis` kopyasında yapılır. Ofisin çizimleri ve mobilyası da yeniden çizilmez. |
-| Modeli hafifletmek sonraya | Önce neler yapılabildiğini görüyoruz. |
-| Çalışana gerçek iş verme sonraya | Önce karakterin kendisi. |
-| Tarayıcıda devam | Unreal'da ayrı bir oyun fikri konuşuldu, şimdilik fikir olarak bırakıldı (aşağıda). |
-| Model ve hareket dosyaları repoya girmez | Kişisel kullanım için indirildiler. |
+| Karakterlerde Arellah | Sıfırdan modelleme ve MakeHuman denemelerinden belirgin biçimde güzel |
+| Tarayıcı yerine Unreal | Görüntü kalitesi. Kolay açılmanın kaybı sorun görülmedi |
+| Kıyafetler plazaya uygun ve şık | İlk, günlük kombinler ofise uygun bulunmadı |
+| Her parça ayrı giyilir, rengi ayrı değişir | Kullanıcı özellikle istedi |
+| Saç tel tel | Parça parça saç "kalıp gibi", "yağlı gibi" duruyordu |
+| Hareketler kadınsı: küçük, dirsekler bedene yakın | Hazır kahkaha, alkış, selam ve onaylama erkeksi bulundu, elle yapıldı |
+| Erkeksi duran hazır kayıt zorlanmaz, hareket elle yapılır | Gerçek klavye, fare ve fincan ölçüsüne ancak böyle oturdu |
+| Çalışanın hangi yapay zekâ modelini kullanacağı şimdilik yok | Entegrasyonla birlikte düşünülecek |
+| Asıl ofise dokunulmaz | Oyun ayrı bir klasörde |
+| Model, Mixamo dosyaları ve dokular repoya girmez | Kişisel kullanım için indirildiler, repo herkese açık |
 
-## Neyi nasıl yaptık
+## Oyunda ne var
+
+`~/Documents/Arellah/` içindeki `Çalışan Oluştur.command` ve `Ofis.command` dosyalarına çift tıklanır. Çıkış Cmd + Q.
+
+| Tuş | İş |
+|---|---|
+| WASD, Shift, fare | Yürü, hızlan, bak |
+| E | Otur, kalk |
+| V | Yürüyüş: günlük, catwalk, manken |
+| 1-9 ayakta | Kahve, kahkaha, telefon, mesaj, tablet, selam, düşün, esne, çiçek sula |
+| 1-6 otururken | Kahve, kahkaha, alkış, onayla, sohbet, toplantı |
+| 0 | Hareketi bırak |
+| Q | Görüntü: net, hızlı |
+| Tab, C | Kişi değiştir, çalışan oluştur |
+
+## Kod nerede
+
+Hepsi `scripts/blender/arellah/` altında:
+
+- `terzi/`: kıyafetler, ayakkabılar ve 12 saç modeli
+- `motion/`: Mixamo uyarlaması, yürüyüşler, elle yapılan hareketler (`elle.py`)
+- `ofis3/`: bina, mobilya ve elde tutulan eşyalar
+- `unreal/`: Blender'dan dışa aktarma; `unreal/arac/` Unreal'ı yöneten araçlar; `unreal/oyun/` oyunun C++ kodu
+
+`unreal/arac/` ile `unreal/oyun/` birer **kopyadır**. Çalışan hâlleri `~/Documents/Arellah/unreal/` içinde; orada değişiklik yapınca buraya da kopyalanmalı.
+
+## Repoda olmayanlar
+
+Model, dokular, Mixamo kayıtları, `.blend` dosyaları ve Unreal'ın `Content` klasörü yalnızca `~/Documents/Arellah/` içinde. **Bu klasör olmadan repodaki kod tek başına çalışmaz ve klasörün yedeği yok.**
+
+## Öğrenilenler
+
+- **Kumlu görüntü:** oyun ekranın çözünürlüğünün çok altında çiziliyordu, kenar yumuşatması eski tipti. Şimdi 2560×1600 pencere, TSR ve %50 çizim var. Işık kalitesini düşürmek tavanı kumlandırıyor, ona dokunma.
+- **Ağız:** yüz şekli tek başına yetmiyor, çene kemiği de dönmeli; yoksa alt dişler yerinde kalıyor.
+- **Saç kaybolması:** öne veya arkaya çok eğilince saç çizilmiyordu, sınırı büyütülünce düzeldi.
+- **Hareket sonrası mutlaka yakından bak:** `tur.sh ofisyuz` yüzleri ve elleri, `ofisis` bütün hareketleri, `ofistus` tuşları, `ofisyuru` ve `ofisotur` yürüme ile oturmayı dener.
+- Unreal'ı kapatmadan önce kaydet. Fansız Mac ısınıyor, oyun 30 kareye sınırlı.
+
+## Bilinen kusurlar
+
+- Kırmızı elbisede öne eğilince omuz kenarından ten taşıyor.
+- Gömlek, tişört ve yelekte koltuk altı kırışık; ceketin arkası sandalyeden geçiyor.
+- Düz ayakkabıyla otururken ayaklar yere tam değmiyor.
+- Otururken kahkahada masaya fazla eğiliyor.
+- Patron koltuğunda kimse oturmuyor.
+- Hızlı hareketlerde tavanda tek tük parlak nokta görülebiliyor.
+
+## Önceki aşama: tarayıcı denemesi
+
+Aşağısı 31 Aralık 2026'daki tarayıcı denemesinin kaydıdır. Kodu duruyor (`web/`, `office/`, `look/`, `arellah/`), ama artık o yoldan devam edilmiyor.
+
+### Neyi nasıl yaptık
 
 1. **Kıyafet.** Blender'da kendi bedeninden kesildi, kumaş simülasyonuyla üstüne oturtuldu; kemer, cep, dikiş ve doku sonra eklendi. Kod: `arellah/real1.py`, `arellah/detail.py`.
 2. **Hareket.** Mixamo kayıtları onun iskeletine uyarlandı. Yürüyüş geriye yaslı duruyordu, 8 derece öne eğim verilince düzeldi. Beş kayıt var: yürüme, bekleme, oturma, yazı yazma, konuşma. Kod: `motion/retarget.py`.
@@ -33,7 +96,7 @@ Bu dosya kararları ve kalınan yeri anlatır. Betiklerin teknik ayrıntısı [s
 7. **Mimik ve konuşma.** Sekiz ifade var. Yazılan cümleyi bilgisayarın kendi Türkçe sesiyle söylüyor, ağzı harflere göre şekil alıyor. Kod: `office/talk.js`.
 8. **Diş ve ifade düzeltmesi.** Dolgun dudak ayarı dişleri de uzatıyordu; dişler artık ayrı bükülüyor, küçültüldü, ağzın içi arkaya doğru kararıyor. "Gül" ve "Kız" yumuşatıldı.
 
-## Nasıl çalıştırılır
+### Nasıl çalıştırılır
 
 Ofisin kopyası (`scripts/blender/arellah/office/setup.sh` kopyayı yeniden kurar):
 
@@ -55,41 +118,3 @@ cd ~/Documents/Arellah/tarayici && python3 -m http.server 4810 --bind 127.0.0.1
 
 - Kopyadaki çalışanlara mesaj yazmak onları gerçekten çalıştırır ve kullanım hakkından harcar.
 - Asıl ofis 4747 portunda çalışır, ona dokunulmaz.
-
-## Repoda olmayanlar
-
-Hepsi yalnızca `~/Documents/Arellah/` klasöründe. **Bu klasör olmadan repodaki kod tek başına çalışmaz ve klasörün yedeği yok.**
-
-- `Arellah.blend`: kıyafeti ve hareketleriyle bitmiş sahne
-- `kaynak/`: indirilen model ve Mixamo dosyaları
-- `yapim/`: ara çalışma dosyaları
-- `tarayici/`: `arellah.glb` ve test sayfası
-- `ofis/`, `ofis-veri/`: ofisin kopyası ve deneme çalışanları (Elif, Mert, Selin)
-
-## Bilinen kusurlar
-
-- Kollarını kavuşturunca tişörtün omuz dikişinde küçük bir açıklık oluşuyor.
-- Ağzı çok açılınca ("Şaşır") sol köşede, çok yakından, koyu bir diş izi görünüyor.
-- Diş düzeltmesi öbür üç kadına da uygulanıyor, ama onlarda tek tek kontrol edilmedi.
-- Saçta yakından bakınca ince açık renk çizgiler görülebiliyor.
-- Konuşurken elleri oynamıyor. Mixamo'nun konuşma hareketi fazla teatral, bu yüzden kullanılmıyor.
-- Yakından bakınca kol uçları tırtıklı, kemerin üst kenarı pürüzlü.
-- Mixamo yürüyüşünde dizler hâlâ biraz bükük.
-- Ses, bilgisayarın kendi sesi olduğu için robotik gelebilir.
-- **Hız:** Elif bir karenin çizimine yaklaşık 4 ms ekliyor. Üç kişilik ofis 60 kare/sn sınırında. Birkaç Arellah daha eklemeden önce hafif bir kopya gerekecek.
-
-## Sırada ne var
-
-Karakterle ilgili henüz denenmeyenler. Sıra kesinleşmedi, öneri ilk maddeden başlamak:
-
-1. **Farklı kıyafet:** önce gömlek ve kumaş pantolon, sonra etek ve ceket
-2. **Farklı saç modeli:** uzun açık saç, topuz, kısa kesim
-3. **Konuşurken el hareketleri**
-4. **Vücut tipi ve yaş**
-5. **Erkek karakter:** aynı kalitede ayrı bir model bulmak gerekiyor
-
-Daha sonrası: modeli hafifletme, çalışana iş verip cevabını sesli söyletme, Arellah'ı asıl ofise taşıma.
-
-## Bekleyen fikir: Unreal'da ayrı bir oyun
-
-Kolay açılmanın ve şimdiki 3D ofisin kaybı sorun görülmedi. Çalışanlar yine bilgisayarda gerçek iş yapabilir; oyun, arkadaki ofis programına bağlanan yeni bir ekran olur. Denemenin yapılacağı Mac küçük bir sahne için yeterli görünüyor. En olası engel Xcode: Unreal 5.8 belgeleri 26.1.1 sürümünü öneriyor, kurulu olan 27.0. Bu fikre dönülürse ilk iş boş bir projeyi derlemek olmalı.

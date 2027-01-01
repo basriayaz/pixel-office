@@ -1,0 +1,16 @@
+"""Mixamo clips on her armature, for the office. blender -b kombin_3.blend -P mixamo_al.py -- [NAME...] -> yapim/terzi/hareket_ofis.blend parts, FBX in unreal/aktarim, contact sheet yapim/hareket/NAME.png
+kinds: ayak = standing on the spot, otur = sitting (knees together, hips where the office chair is), gecis = getting up or sitting down (ends or starts in the chair)"""
+import bpy,os,sys,math; from mathutils import Vector as V, Matrix as M, Quaternion as Q
+HERE=os.path.dirname(os.path.abspath(__file__)); exec(open(HERE+"/retarget.py").read()); MX=os.path.expanduser("~/Documents/Arellah/kaynak/mixamo/"); Y=os.path.expanduser("~/Documents/Arellah/yapim/hareket/"); OUT=os.path.expanduser("~/Documents/Arellah/unreal/aktarim/"); os.makedirs(Y,exist_ok=True)
+CLIPS=dict(kahve=("Drinking","ayak"),kahve_otur=("Sitting Drinking","otur"),kahkaha=("Laughing","ayak"),kahkaha_otur=("Sitting Laughing","otur"),telefon=("Talking On Phone","ayak"),mesaj=("Texting","ayak"),tablet=("Standing Using Touchscreen Tablet","ayak"),otur=("Stand To Sit","gecis"),kalk=("Sit To Stand","gecis"),yazmaya=("Sit To Type","otur"),yazmadan=("Type To Sit","otur"),selam=("Waving","ayak"),dusun=("Thinking","ayak"),toplanti=("Having A Meeting, Female","otur"),sebil=("Talking At Watercooler","ayak"),sohbet_otur=("Sitting Talking","otur"),alkis_otur=("Sitting Clap","otur"),onay_otur=("Sitting Thumbs Up","otur"),boyun=("Neck Stretching","ayak"),kol=("Arm Stretching","ayak"),sula_hortum=("Watering","ayak"),merhaba=("Standing Greeting","ayak"),catwalk_m=("Catwalk Walking","yuru"),catwalk_c=("Catwalk Walk Forward Crossed","yuru"))
+a_=[x for x in sys.argv[sys.argv.index("--")+1:]] if "--" in sys.argv else []; names=[x for x in a_ if x in CLIPS] or list(CLIPS)
+sc=bpy.data.scenes["Arellah"]; bpy.context.window_manager.windows[0].scene=sc; vl=sc.view_layers[0]; arm=sc.objects["Armature"]; [setattr(t,"mute",True) for t in arm.animation_data.nla_tracks]; AM=arm.matrix_world.copy(); pb=lambda n:arm.pose.bones["CC_Base_"+n]
+def use(a): arm.animation_data.action=a; arm.animation_data.action_slot=a.slots[0] if a.slots else None
+use(bpy.data.actions["AR_yazma_e"]); sc.frame_set(5); SEAT=(AM@pb("Hip").matrix).translation.copy()
+for n in names:
+    f,kind=CLIPS[n]; p=MX+f+".fbx"
+    if not os.path.isfile(p): print("MI yok",f); continue
+    r=retarget(sc,arm,f+".fbx","AR_"+n,inplace=kind in("yuru",)); A=bpy.data.actions["AR_"+n]; use(A); f0,f1=[int(x) for x in A.frame_range]; sc.frame_set(f0); h0=(AM@pb("Hip").matrix).translation.copy(); sc.frame_set(f1); h1=(AM@pb("Hip").matrix).translation.copy(); zs=[]
+    for g in range(f0,f1+1,max(1,(f1-f0)//30)): sc.frame_set(g); zs.append([(AM@pb(k).matrix).translation for k in("Hip","L_Foot","R_Foot","L_Hand","R_Hand")])
+    q=lambda i,j:(round(min(z[i][j] for z in zs),2),round(max(z[i][j] for z in zs),2)); print("MI",n,kind,"s",round((f1-f0)/30,2),"hip0",[round(v,2) for v in h0],"hip1",[round(v,2) for v in h1],"foot z",q(1,2),q(2,2),"foot x",q(1,0),q(2,0),"hand z",q(3,2),q(4,2),flush=True)
+SONEK="2" if "ikinci" in sys.argv else "1"; bpy.data.libraries.write(os.path.expanduser("~/Documents/Arellah/yapim/terzi/hareket_ham%s.blend"%SONEK),{bpy.data.actions["AR_"+n] for n in names if "AR_"+n in bpy.data.actions},fake_user=True)

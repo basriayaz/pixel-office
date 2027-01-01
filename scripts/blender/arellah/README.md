@@ -46,3 +46,14 @@ She is kept typing for the trial; `window.AR_FREE = 1` in the console lets her l
 "Ofise gir" walks as her. Walking and waiting are the Mixamo recordings, fitted to the office's steps; sitting, typing, running, ducking and jumping are the office's own. M switches the recordings off and on to compare.
 
 "Yüz ve konuşma" (`office/talk.js`) opens a close-up: eight looks, and a sentence she says with the mouth of each letter, timed by the word events of this computer's own Turkish voice. `web/export.py` keeps 27 more face shapes for this (glb 10.9 MB).
+
+## The Unreal game
+
+The current line of work; decisions and state are in `docs/ARELLAH.md`. Working files live in `~/Documents/Arellah/unreal`, `unreal/arac` and `unreal/oyun` here are copies.
+
+- `terzi/`: garments, heels and boots cut and draped on her body (`kalip*.py`, `kumas.py`, `dolap*.py`), strand hair (`sac*.py`, `tel*.sh`)
+- `motion/mixamo_al.py` -> `isle.py` (calmed office clips), `kollar.py` (arms of the walks), `elle.py` (made by hand). `elle.sh "name name" "name"` builds groups in parallel with a contact sheet
+- `ofis3/`: `mobilya.py`, `bina.py` (also writes the seats), `esya.py` (things she holds)
+- `unreal/parcala.py`, `export*.py`: body, clothes and hair as separate pieces
+- `unreal/arac/`: `ac.sh`, `kapat.sh` (save first), `derle.sh`, `hareket_al.py`, `ofis_kur.py`, and `tur.sh TRIAL W H`, which runs the game through a trial and leaves pictures in `Saved/Deneme`
+- `unreal/oyun/`: C++ sources. `Calisan` is the employee (looks, actions, face), `OfisModu` the office, `OlusturModu` and `SOlusturEkrani` the creation screen
